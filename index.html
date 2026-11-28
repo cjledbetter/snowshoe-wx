@@ -3,148 +3,718 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Snowshoe Ridge Weather | 38.4119, -79.9963</title>
+  <title>Snowshoe Ridge Weather &amp; Snowmaking | 38.4119, -79.9963</title>
   <style>
     :root {
-      --bg: #0f172a; --card: #1e293b; --border: #334155;
-      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
-      --snow: #bae6fd; --alert: #ef4444; --green: #4ade80; --amber: #fbbf24;
+      --bg: #0f172a;
+      --bg-deep: #0b1120;
+      --card: #1e293b;
+      --card-soft: rgba(15, 23, 42, 0.55);
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --cyan: #06b6d4;
+      --snow: #bae6fd;
+      --orange: #ea580c;
+      --orange-hover: #c2410c;
+      --alert: #ef4444;
+      --green: #10b981;
+      --green-bright: #4ade80;
+      --amber: #f59e0b;
+      --amber-bright: #fbbf24;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg); color: var(--text);
-      line-height: 1.5; padding: 1.25rem; max-width: 1150px; margin: 0 auto;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.25rem;
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Header & Tab Bar */
+    .hero-shell {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 1.25rem;
     }
     header {
-      display: flex; flex-wrap: wrap; justify-content: space-between;
-      align-items: baseline; border-bottom: 1px solid var(--border);
-      padding-bottom: 1rem; margin-bottom: 1.25rem; gap: 0.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.1rem 1.25rem;
+      gap: 0.75rem;
     }
-    h1 { font-size: 1.4rem; font-weight: 700; }
-    .meta { font-size: 0.85rem; color: var(--muted); font-family: monospace; }
+    h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.01em; }
+    .meta { font-size: 0.82rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 0.15rem; }
+    .hdr-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+    .tab-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0 1.25rem;
+      background: rgba(11, 17, 32, 0.55);
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .tabs { display: flex; gap: 0.25rem; }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      font-weight: 800;
+      padding: 0.75rem 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: #ffffff; border-color: rgba(234, 88, 12, 0.45); }
+    .tab-btn.active { color: #ffffff; border-bottom-color: var(--orange); }
+    .tab-subtitle { font-size: 0.78rem; color: var(--snow); font-weight: 600; padding: 0.4rem 0; }
+
+    button.btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.4rem 0.8rem;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button.btn:hover { border-color: var(--accent); color: #fff; }
+    .btn-cta {
+      background: var(--orange);
+      color: #fff;
+      border: 1px solid var(--orange);
+      padding: 0.42rem 0.85rem;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      text-decoration: none !important;
+    }
+    .btn-cta:hover { background: var(--orange-hover); border-color: var(--orange-hover); }
+
     .alert-box {
-      background: rgba(239, 68, 68, 0.15); border: 1px solid var(--alert);
-      padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; display: none;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid var(--alert);
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 1.25rem;
+      display: none;
+      font-size: 0.88rem;
+      white-space: pre-line;
     }
-    .alert-box strong { color: #fca5a5; display: block; margin-bottom: 0.25rem; }
+    .alert-box strong { color: #fca5a5; display: block; margin-bottom: 0.25rem; font-size: 0.94rem; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Shared Cards & Grids */
     .grid-top {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 1rem; margin-bottom: 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .grid-7 {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(125px, 1fr));
+      gap: 0.65rem;
+    }
+    @media (max-width: 980px) {
+      .grid-7 { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
     }
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 10px; padding: 1.1rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem;
     }
+    .card + .card, .mb-card { margin-bottom: 1.25rem; }
     .card h2 {
-      font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em;
-      color: var(--accent); margin-bottom: 0.75rem;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+      font-weight: 800;
     }
-    .temp-row { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
-    .big-temp { font-size: 2.5rem; font-weight: 700; line-height: 1.1; }
+    .card h3 {
+      font-size: 1.02rem;
+      font-weight: 800;
+      margin-bottom: 0.25rem;
+    }
+    .temp-row { display: flex; align-items: baseline; gap: 0.85rem; flex-wrap: wrap; }
+    .big-temp { font-size: 2.45rem; font-weight: 800; line-height: 1.08; }
     .wb-pill {
-      font-size: 0.95rem; font-weight: 600; padding: 0.25rem 0.6rem;
-      border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: var(--snow);
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--snow);
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
-    .sub-stat { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
-    .radio-item { margin-bottom: 0.65rem; font-size: 0.9rem; }
+    .sub-stat { color: var(--muted); font-size: 0.88rem; margin-top: 0.55rem; line-height: 1.6; }
+    .sub-stat b, .sub-stat strong { color: var(--text); }
+    .radio-item { margin-bottom: 0.65rem; font-size: 0.88rem; line-height: 1.55; }
     .radio-item b { color: var(--snow); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td {
-      text-align: left; padding: 0.6rem 0.5rem;
+      text-align: left;
+      padding: 0.6rem 0.5rem;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    td.wrap-cell { white-space: normal; min-width: 120px; }
+    th { color: var(--muted); font-weight: 700; font-size: 0.75rem; text-transform: uppercase; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+
     .snow-badge {
-      background: rgba(56, 189, 248, 0.2); color: var(--snow);
-      padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--snow);
+      padding: 0.15rem 0.48rem;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      display: inline-block;
+    }
+    .gun-prime {
+      background: rgba(6, 182, 212, 0.2);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      padding: 0.15rem 0.5rem;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      display: inline-block;
     }
     .gun-yes {
-      background: rgba(74, 222, 128, 0.15); color: var(--green);
-      padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; font-size: 0.8rem;
+      background: rgba(74, 222, 128, 0.15);
+      color: var(--green-bright);
+      padding: 0.15rem 0.48rem;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      display: inline-block;
     }
     .gun-marg {
-      background: rgba(251, 191, 36, 0.15); color: var(--amber);
-      padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; font-size: 0.8rem;
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--amber-bright);
+      padding: 0.15rem 0.48rem;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      display: inline-block;
     }
-    .nws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; }
+
+    .nws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 0.75rem; }
     .nws-period {
-      background: rgba(15, 23, 42, 0.5); border: 1px solid var(--border);
-      border-radius: 8px; padding: 0.75rem; font-size: 0.85rem;
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-size: 0.84rem;
     }
     .nws-period .hdr { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 0.3rem; }
     .nws-period .temp { color: var(--accent); }
-    button {
-      background: var(--card); color: var(--text); border: 1px solid var(--border);
-      padding: 0.35rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
+
+    /* Snow & Snowmaking Tab Specific */
+    .zone-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.85rem 1.1rem;
+      margin-bottom: 1.25rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
     }
-    button:hover { border-color: var(--accent); }
+    .zone-btns { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .zone-label { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--muted); margin-right: 0.25rem; }
+    .zone-btn {
+      background: rgba(15, 23, 42, 0.6);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      padding: 0.38rem 0.75rem;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .zone-btn:hover { border-color: var(--orange); color: #fff; }
+    .zone-btn.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+    .zone-note { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+
+    .day7-card {
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.45rem;
+    }
+    .day7-card.snowy { border-color: rgba(56, 189, 248, 0.65); background: rgba(56, 189, 248, 0.07); }
+
+    /* 24-Hour Snowmaking Heatmap Rows */
+    .legend-row { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; }
+    .legend-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      color: #fff;
+    }
+    .hm-header, .hm-row {
+      display: grid;
+      grid-template-columns: 155px 1fr 175px;
+      gap: 0.85rem;
+      align-items: center;
+    }
+    .hm-header {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 0 0.5rem 0.4rem;
+      text-transform: uppercase;
+    }
+    .hm-row {
+      padding: 0.5rem 0.65rem;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.45);
+      margin-bottom: 0.45rem;
+    }
+    .hm-bars {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 2px;
+      height: 22px;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .hm-cell {
+      height: 100%;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.1s;
+    }
+    .hm-cell:hover { transform: scaleY(1.2); filter: brightness(1.2); }
+    @media (max-width: 760px) {
+      .hm-header { display: none; }
+      .hm-row { grid-template-columns: 1fr; gap: 0.4rem; }
+      .hm-win { text-align: left !important; }
+    }
+    .hover-readout {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--snow);
+      background: rgba(6, 182, 212, 0.13);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      min-height: 1.8rem;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* SVG Chart Wrapper */
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem;
+      margin-top: 0.6rem;
+    }
+
+    /* Pro Forecaster Collapsible & Wet-Bulb Calculator */
+    details.pro-drawer {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    details.pro-drawer summary {
+      padding: 1rem 1.2rem;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      list-style: none;
+      background: rgba(15, 23, 42, 0.55);
+    }
+    details.pro-drawer summary::-webkit-details-marker { display: none; }
+    .pro-body { padding: 1.15rem; border-top: 1px solid var(--border); }
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1.25rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); margin: 0.4rem 0 0.9rem; }
+    .afd-pre {
+      background: rgba(11, 17, 32, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      max-height: 280px;
+      overflow-y: auto;
+      margin-top: 0.5rem;
+    }
   </style>
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>Snowshoe Ridge Weather</h1>
-      <div class="meta">GPS: 38.4119, -79.9963 (~4,848 ft) • KXI74 162.525 MHz (Zone WVZ523)</div>
+  <div class="hero-shell">
+    <header>
+      <div>
+        <h1>Snowshoe Ridge Weather &amp; Snowmaking</h1>
+        <div id="hero-meta" class="meta">GPS: 38.4119, -79.9963 (~4,848 ft) • KXI74 162.525 MHz (Zone WVZ523)</div>
+      </div>
+      <div class="hdr-actions">
+        <span id="updated" class="meta">Loading...</span>
+        <button class="btn" onclick="refreshActive()">↻ Refresh</button>
+        <a class="btn-cta" href="https://snowshoeresortrentals.us/properties" target="_blank" rel="noopener">🏔️ Slopeside Condos (0% Fees)</a>
+      </div>
+    </header>
+
+    <div class="tab-bar">
+      <div class="tabs" role="tablist" aria-label="Snowshoe Weather Tabs">
+        <button id="tab-btn-weather" class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('weather')">
+          ☁️ Weather
+        </button>
+        <button id="tab-btn-snow" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('snow')">
+          ❄️ Snow &amp; Snowmaking
+        </button>
+      </div>
+      <div id="tab-subtitle" class="tab-subtitle">
+        Ridge Weather • KXI74 Radio • NWS 2.5km • 14-Day Outlook
+      </div>
     </div>
-    <div>
-      <span id="updated" class="meta">Loading...</span>
-      <button onclick="loadAll()">↻ Refresh</button>
-    </div>
-  </header>
+  </div>
 
   <div id="alerts" class="alert-box"></div>
 
-  <div class="grid-top">
-    <div class="card">
-      <h2>Current Ridge Conditions (4,848 ft)</h2>
-      <div class="temp-row">
-        <div id="current-temp" class="big-temp">--°F</div>
-        <div id="current-wb" class="wb-pill">Wet Bulb: --°F</div>
+  <!-- =================================================================== -->
+  <!-- TAB 1 (INITIAL): WEATHER — RIDGE TELEMETRY, KXI74 & 14-DAY OUTLOOK  -->
+  <!-- =================================================================== -->
+  <section id="panel-weather" class="tab-panel active" role="tabpanel">
+    <div class="grid-top">
+      <div class="card">
+        <h2>Current Ridge Conditions (4,848 ft)</h2>
+        <div class="temp-row">
+          <div id="current-temp" class="big-temp">--°F</div>
+          <div id="current-wb" class="wb-pill">Wet Bulb: --°F</div>
+        </div>
+        <div id="current-details" class="sub-stat">Fetching ridge telemetry...</div>
       </div>
-      <div id="current-details" class="sub-stat">Fetching ridge telemetry...</div>
+
+      <div class="card">
+        <h2>KXI74 (162.525 MHz) Radio Loop — WVZ523</h2>
+        <div id="radio-text" class="sub-stat">Fetching NWS Charleston zone broadcast...</div>
+      </div>
+    </div>
+
+    <div class="card mb-card">
+      <h2>NWS 2.5km Point Forecast (weather.gov • 7 Days)</h2>
+      <div id="nws-grid" class="nws-list">Loading NWS gridpoint...</div>
     </div>
 
     <div class="card">
-      <h2>KXI74 (162.525 MHz) Radio Loop — WVZ523</h2>
-      <div id="radio-text" class="sub-stat">Fetching NWS Charleston zone broadcast...</div>
+      <h2>14-Day Ridge Outlook, Wet Bulb &amp; Snowmaking (NOAA GFS / HRRR • 4,848 ft)</h2>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Conditions</th>
+              <th>High / Low</th>
+              <th>Wet Bulb (Hi / Lo)</th>
+              <th>Snowguns (≤28°F WB)</th>
+              <th>Precip %</th>
+              <th>Snowfall</th>
+              <th>Max Gusts</th>
+            </tr>
+          </thead>
+          <tbody id="extended-body">
+            <tr><td colspan="8">Loading 14-day model run...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <div class="card" style="margin-bottom: 1.5rem;">
-    <h2>NWS 2.5km Point Forecast (weather.gov • 7 Days)</h2>
-    <div id="nws-grid" class="nws-list">Loading NWS gridpoint...</div>
-  </div>
-
-  <div class="card">
-    <h2>14-Day Ridge Outlook, Wet Bulb & Snowmaking (NOAA GFS / HRRR • 4,848 ft)</h2>
-    <div style="overflow-x: auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Conditions</th>
-            <th>High / Low</th>
-            <th>Wet Bulb (Hi / Lo)</th>
-            <th>Snowguns (≤28°F WB)</th>
-            <th>Precip %</th>
-            <th>Snowfall</th>
-            <th>Max Gusts</th>
-          </tr>
-        </thead>
-        <tbody id="extended-body">
-          <tr><td colspan="8">Loading 14-day model run...</td></tr>
-        </tbody>
-      </table>
+  <!-- =================================================================== -->
+  <!-- TAB 2: SNOW & SNOWMAKING — MULTI-ELEVATION, 24H HEATMAP & WB GRAPH  -->
+  <!-- =================================================================== -->
+  <section id="panel-snow" class="tab-panel" role="tabpanel">
+    <div class="zone-bar">
+      <div class="zone-btns">
+        <span class="zone-label">⛰️ Select Elevation:</span>
+        <button class="zone-btn active" data-zone="ridge" onclick="selectZone('ridge')">Snowshoe Ridge (4,848')</button>
+        <button class="zone-btn" data-zone="summit" onclick="selectZone('summit')">South Mtn Summit (4,848')</button>
+        <button class="zone-btn" data-zone="village" onclick="selectZone('village')">Ridgewood / North (4,680')</button>
+        <button class="zone-btn" data-zone="base" onclick="selectZone('base')">Western Base (3,348')</button>
+      </div>
+      <div id="zone-note" class="zone-note">📍 Central Snowshoe Ridge (38.4119, -79.9963 • KXI74 / WVZ523)</div>
     </div>
-  </div>
+
+    <!-- 4 Simplified At-a-Glance Cards -->
+    <div class="grid-4">
+      <div class="card">
+        <h2 id="snow-card1-title">Right Now • Ridge 4,848'</h2>
+        <div class="temp-row">
+          <div id="snow-now-temp" class="big-temp">--°F</div>
+          <span id="snow-now-feels" style="color:var(--muted);font-size:0.88rem;font-weight:600;">Feels --°F</span>
+        </div>
+        <div id="snow-now-cond" style="font-weight:700;margin-top:0.45rem;">Loading...</div>
+        <div id="snow-now-wind" class="sub-stat">Wind: --</div>
+        <div id="snow-now-spread" class="sub-stat" style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px dashed var(--border);font-size:0.8rem;">
+          Summit 4,848' vs. Base 3,348': --
+        </div>
+      </div>
+
+      <div id="snow-gun-card" class="card">
+        <h2>Snowguns Status</h2>
+        <div id="snow-gun-badge" style="margin-bottom:0.5rem;">--</div>
+        <div id="snow-gun-wb" style="font-size:1.35rem;font-weight:800;">Wet Bulb: --°F</div>
+        <div id="snow-gun-next" style="font-size:0.82rem;font-weight:700;margin-top:0.35rem;color:var(--snow);">--</div>
+        <div id="snow-gun-hours" class="sub-stat" style="font-size:0.8rem;">Next 7 Days: -- hrs ≤28°F WB</div>
+      </div>
+
+      <div class="card">
+        <h2>Natural Snow Outlook</h2>
+        <div style="display:flex;justify-content:space-between;gap:0.5rem;margin:0.35rem 0 0.65rem;">
+          <div>
+            <div style="font-size:0.74rem;color:var(--muted);font-weight:700;">Next 24h</div>
+            <div id="snow-24h" style="font-size:1.45rem;font-weight:800;">0.0"</div>
+          </div>
+          <div>
+            <div style="font-size:0.74rem;color:var(--muted);font-weight:700;">Next 72h</div>
+            <div id="snow-72h" style="font-size:1.45rem;font-weight:800;">0.0"</div>
+          </div>
+          <div>
+            <div style="font-size:0.74rem;color:var(--muted);font-weight:700;">7-Day Blend</div>
+            <div id="snow-7d" style="font-size:1.45rem;font-weight:800;color:var(--accent);">0.0"</div>
+          </div>
+        </div>
+        <div id="snow-freeze" class="sub-stat" style="font-size:0.82rem;">Freeze Level: -- ft</div>
+        <div id="snow-upslope" style="margin-top:0.45rem;"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <h2 style="color:var(--orange);">Mountain Ops &amp; Travel</h2>
+          <div id="ops-lifts" style="font-weight:700;font-size:0.9rem;margin-bottom:0.35rem;">🚡 Lifts: --</div>
+          <div id="ops-roads" style="font-weight:700;font-size:0.9rem;">🚗 Roads: --</div>
+          <div id="ops-detail" class="sub-stat" style="font-size:0.8rem;">Checking WV-66 &amp; Snowshoe Drive...</div>
+        </div>
+        <a class="btn-cta" style="margin-top:0.85rem;justify-content:center;" href="https://snowshoeresortrentals.us/properties" target="_blank" rel="noopener">
+          Book Direct &amp; Save up to 15%
+        </a>
+      </div>
+    </div>
+
+    <!-- 7-Day Snow & Snowgun Cards -->
+    <div class="card mb-card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.85rem;">
+        <h3 id="day7-title">7-Day Snow &amp; Snowgun Forecast</h3>
+        <span style="font-size:0.78rem;color:var(--muted);">Multi-model snowfall blend (NOAA HRRR/GFS + European ECMWF)</span>
+      </div>
+      <div id="day7-grid" class="grid-7">Loading 7-day snow forecast...</div>
+    </div>
+
+    <!-- Daily 24-Hour Snowmaking Possibilities Matrix + 7-Day Continuous Wet-Bulb Graph -->
+    <div class="card mb-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.85rem;margin-bottom:1rem;">
+        <div>
+          <h3 id="hm-title">Daily Snowmaking Possibilities &amp; Hourly Window Graph</h3>
+          <div style="font-size:0.84rem;color:var(--muted);max-width:680px;">
+            Snowshoe’s snowguns depend on <b>wet-bulb temperature</b> (air temp + humidity)—guns fire at <b>≤28°F wet bulb</b> and hit maximum dry-powder output at <b>≤24°F wet bulb</b>.
+          </div>
+        </div>
+        <div class="legend-row">
+          <span class="legend-pill" style="background:#06b6d4;">Prime ≤24°F WB</span>
+          <span class="legend-pill" style="background:#10b981;">Snowguns GO 24–28°F</span>
+          <span class="legend-pill" style="background:#f59e0b;">Marginal 28–30°F</span>
+          <span class="legend-pill" style="background:#334155;color:#cbd5e1;">Too Warm &gt;30°F</span>
+        </div>
+      </div>
+
+      <div style="margin-bottom:0.65rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+        <span style="font-size:0.78rem;color:var(--muted);font-weight:600;">10-Day 24-Hour Snowgun Clock (Hover or tap any hour block):</span>
+        <div id="hm-readout" class="hover-readout">Hover or tap any hour block or chart point to inspect Wet Bulb &amp; RH</div>
+      </div>
+
+      <div class="hm-header">
+        <span>Day &amp; Low WB</span>
+        <div style="display:flex;justify-content:space-between;">
+          <span>12 AM</span><span>6 AM</span><span>12 PM (Noon)</span><span>6 PM</span><span>11 PM</span>
+        </div>
+        <span style="text-align:right;">Daily Snowgun Window</span>
+      </div>
+      <div id="hm-rows">Loading hourly snowmaking windows...</div>
+
+      <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+          <h3>7-Day Continuous Wet-Bulb vs. Air Temperature Curve</h3>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;font-size:0.76rem;font-weight:700;">
+            <span style="color:#06b6d4;">━ Wet-Bulb (°F)</span>
+            <span style="color:#f97316;">━ Air Temp (°F)</span>
+            <span style="color:#10b981;">┄ 28°F Snowgun GO</span>
+            <span style="color:#06b6d4;">⋯ 24°F Prime Output</span>
+          </div>
+        </div>
+        <div id="wb-chart-container" class="chart-wrap">Loading 168-hour wet-bulb curve...</div>
+      </div>
+    </div>
+
+    <!-- Expandable Pro Forecaster Table, NWS AFD & Interactive Wet-Bulb Calculator -->
+    <details class="pro-drawer">
+      <summary>
+        <span>🔬 Pro Forecaster Telemetry: 14-Day GFS vs. Euro ECMWF • NWS Discussion • Wet-Bulb Calculator</span>
+        <span style="font-size:0.78rem;color:var(--accent);">Click to Expand / Collapse ▾</span>
+      </summary>
+      <div class="pro-body">
+        <h2 style="margin-bottom:0.65rem;">14-Day Multi-Model Ensemble (NOAA GFS/HRRR vs. European ECMWF)</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Conditions</th>
+                <th>Air (Hi / Lo)</th>
+                <th>Wet Bulb (Hi / Lo)</th>
+                <th>Snowgun Window</th>
+                <th>NOAA GFS Snow</th>
+                <th>Euro ECMWF Snow</th>
+                <th>Snow Quality</th>
+                <th>Freeze Lvl</th>
+                <th>Max Gusts</th>
+              </tr>
+            </thead>
+            <tbody id="pro-ensemble-body">
+              <tr><td colspan="10">Loading multi-model ensemble...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="calc-grid">
+          <div>
+            <h2>NWS Charleston Forecaster Synopsis (AFD RLX)</h2>
+            <div id="afd-meta" style="font-size:0.76rem;color:var(--muted);">Fetching latest meteorologist discussion...</div>
+            <pre id="afd-box" class="afd-pre">Loading NWS Charleston Area Forecast Discussion...</pre>
+          </div>
+
+          <div>
+            <h2>Interactive Snowmaking Wet-Bulb Calculator</h2>
+            <p style="font-size:0.82rem;color:var(--muted);margin-bottom:0.75rem;">
+              Dry air lets Snowshoe blow snow even above freezing (33–35°F) via evaporative cooling. Drag sliders to test Stull (2011) wet-bulb physics:
+            </p>
+            <label style="font-size:0.82rem;font-weight:700;display:flex;justify-content:space-between;">
+              <span>Dry-Bulb Air Temperature:</span>
+              <span id="calc-temp-lbl" style="color:var(--accent);">30°F</span>
+            </label>
+            <input id="calc-temp" type="range" min="5" max="45" step="1" value="30" oninput="updateCalculator()" />
+
+            <label style="font-size:0.82rem;font-weight:700;display:flex;justify-content:space-between;">
+              <span>Relative Humidity (RH):</span>
+              <span id="calc-rh-lbl" style="color:var(--accent);">45%</span>
+            </label>
+            <input id="calc-rh" type="range" min="10" max="100" step="1" value="45" oninput="updateCalculator()" />
+
+            <div id="calc-result" style="padding:0.85rem;border-radius:8px;border:1px solid var(--border);background:rgba(15,23,42,0.65);">
+              Calculating...
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
 
   <script>
-    const LAT = 38.4119;
-    const LON = -79.9963;
     const ZONE = 'WVZ523';
+    const ZONES = {
+      ridge: {
+        id: 'ridge',
+        label: "Snowshoe Ridge (4,848')",
+        shortLabel: "Ridge 4,848'",
+        elevationFt: 4848,
+        elevationM: 1478,
+        lat: 38.4119,
+        lon: -79.9963,
+        note: 'Central Snowshoe Ridge (38.4119, -79.9963 • KXI74 / WVZ523)'
+      },
+      summit: {
+        id: 'summit',
+        label: "South Mtn Summit (4,848')",
+        shortLabel: "Summit 4,848'",
+        elevationFt: 4848,
+        elevationM: 1478,
+        lat: 38.4016,
+        lon: -79.9934,
+        note: '222A Top of the World (Ski-In/Out) & 112B Snowcrest'
+      },
+      village: {
+        id: 'village',
+        label: "North Ridge / Ridgewood (4,680')",
+        shortLabel: "Ridgewood 4,680'",
+        elevationFt: 4680,
+        elevationM: 1426,
+        lat: 38.4226,
+        lon: -79.9957,
+        note: "50 Ridgewood (Doe's Rest) & 52 Ridgewood (Buck's Den)"
+      },
+      base: {
+        id: 'base',
+        label: "Western Territory Base (3,348')",
+        shortLabel: "Western Base 3,348'",
+        elevationFt: 3348,
+        elevationM: 1020,
+        lat: 38.4095,
+        lon: -80.0145,
+        note: "Bottom of Cupp Run & Shay's Revenge (1,500' vertical drop)"
+      }
+    };
 
     const WMO_CODES = {
       0: 'Clear', 1: 'Mainly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
@@ -156,27 +726,150 @@
       85: 'Snow Showers', 86: 'Heavy Snow Showers', 95: 'Thunderstorm', 96: 'T-Storm w/ Hail', 99: 'Heavy Hail T-Storm'
     };
 
+    const STATUS_STYLE = {
+      prime: { bar: '#06b6d4', border: '#06b6d4', bg: 'rgba(6, 182, 212, 0.12)' },
+      go: { bar: '#10b981', border: '#10b981', bg: 'rgba(16, 185, 129, 0.11)' },
+      marginal: { bar: '#f59e0b', border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.11)' },
+      off: { bar: '#334155', border: '#334155', bg: '#1e293b' }
+    };
+
+    let activeTab = (location.hash === '#snow' || location.search.includes('tab=snow')) ? 'snow' : 'weather';
+    let activeZoneId = 'ridge';
+    const zoneCache = {};
+    let chartSlice = [];
+
+    function calculateWetBulbF(tempF, rhPct) {
+      const rh = Math.min(100, Math.max(5, rhPct));
+      const tC = ((tempF - 32) * 5) / 9;
+      const twC =
+        tC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) +
+        Math.atan(tC + rh) -
+        Math.atan(rh - 1.676331) +
+        0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) -
+        4.686035;
+      return Math.round(((twC * 9) / 5 + 32) * 10) / 10;
+    }
+
+    function classifySnowmaking(wb) {
+      if (wb <= 24.0) {
+        const cap = wb <= 18 ? 100 : Math.round(75 + ((24 - wb) / 6) * 25);
+        return { status: 'prime', label: 'PRIME SNOWMAKING (≤24°F WB)', shortLabel: 'Prime Max Output', capacityPct: Math.min(100, Math.max(75, cap)) };
+      }
+      if (wb <= 28.0) {
+        const cap = Math.round(40 + ((28 - wb) / 4) * 34);
+        return { status: 'go', label: 'SNOWGUNS GO (≤28°F WB)', shortLabel: 'Snowguns GO', capacityPct: Math.min(74, Math.max(40, cap)) };
+      }
+      if (wb <= 30.0) {
+        return { status: 'marginal', label: 'MARGINAL (28–30°F WB)', shortLabel: 'Marginal', capacityPct: 20 };
+      }
+      return { status: 'off', label: 'PAUSED (>30°F WB)', shortLabel: 'Too Warm', capacityPct: 0 };
+    }
+
     function snowgunBadge(wb) {
+      if (wb <= 24) return `<span class="gun-prime">❄️ PRIME (≤24°F)</span>`;
       if (wb <= 28) return `<span class="gun-yes">❄️ GO (≤28°F)</span>`;
       if (wb <= 30) return `<span class="gun-marg">⚠️ Marginal</span>`;
       return `<span style="color:var(--muted)">—</span>`;
     }
 
-    async function loadAll() {
+    function degreesToCardinal(deg) {
+      if (deg === null || deg === undefined || Number.isNaN(deg)) return '';
+      const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+      return dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+    }
+
+    function summarizeWindow(slots) {
+      const active = slots.filter(s => s.sm.status === 'prime' || s.sm.status === 'go').map(s => s.hour).sort((a,b) => a - b);
+      if (active.length === 0) {
+        const marg = slots.filter(s => s.sm.status === 'marginal').length;
+        return marg > 0 ? `Marginal (${marg}h)` : 'Too Warm';
+      }
+      if (active.length >= 23) return 'All Day (24h)';
+      const fmtH = (h) => {
+        const n = ((h % 24) + 24) % 24;
+        return n === 0 ? '12a' : n === 12 ? '12p' : n < 12 ? `${n}a` : `${n - 12}p`;
+      };
+      const runs = [];
+      let st = active[0], pr = active[0];
+      for (let i = 1; i < active.length; i++) {
+        if (active[i] === pr + 1) pr = active[i];
+        else { runs.push([st, pr + 1]); st = active[i]; pr = active[i]; }
+      }
+      runs.push([st, pr + 1]);
+      if (runs.length === 2 && runs[0][0] === 0 && runs[1][1] === 24) {
+        return `${fmtH(runs[1][0])}–${fmtH(runs[0][1])} (${active.length}h)`;
+      }
+      return runs.slice(0, 2).map(([s, e]) => `${fmtH(s)}–${fmtH(e)}`).join(', ') + ` (${active.length}h)`;
+    }
+
+    function estimateSnowQuality(wbLow, snowIn) {
+      if (snowIn < 0.05) return 'Dry / No New Snow';
+      if (wbLow <= 18) return '16:1 Champagne Powder';
+      if (wbLow <= 25) return '13:1 Dry Packed Powder';
+      if (wbLow <= 29) return '10:1 Dense Base-Builder';
+      return '7:1 Heavy Wintry Mix';
+    }
+
+    async function fetchJsonSafe(url) {
+      try {
+        const r = await fetch(url);
+        return r.ok ? await r.json() : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('tab-btn-weather').classList.toggle('active', tab === 'weather');
+      document.getElementById('tab-btn-weather').setAttribute('aria-selected', String(tab === 'weather'));
+      document.getElementById('tab-btn-snow').classList.toggle('active', tab === 'snow');
+      document.getElementById('tab-btn-snow').setAttribute('aria-selected', String(tab === 'snow'));
+      document.getElementById('panel-weather').classList.toggle('active', tab === 'weather');
+      document.getElementById('panel-snow').classList.toggle('active', tab === 'snow');
+      document.getElementById('tab-subtitle').textContent =
+        tab === 'weather'
+          ? 'Ridge Weather • KXI74 Radio • NWS 2.5km • 14-Day Outlook'
+          : 'Hourly Snowgun Windows • Wet-Bulb Graph • Multi-Elevation Snow';
+      if (tab === 'snow') {
+        history.replaceState(null, '', '#snow');
+        loadSnowTab(activeZoneId, false);
+      } else {
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    }
+
+    function selectZone(zoneId) {
+      activeZoneId = zoneId;
+      document.querySelectorAll('.zone-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.zone === zoneId);
+      });
+      document.getElementById('zone-note').textContent = '📍 ' + ZONES[zoneId].note;
+      loadSnowTab(zoneId, false);
+    }
+
+    async function refreshActive() {
+      Object.keys(zoneCache).forEach(k => delete zoneCache[k]);
+      await loadWeatherTab();
+      if (activeTab === 'snow') await loadSnowTab(activeZoneId, true);
+    }
+
+    /* ---------------- TAB 1: WEATHER ---------------- */
+    async function loadWeatherTab() {
       document.getElementById('updated').textContent = 'Updating...';
-      await Promise.allSettled([loadAlerts(), loadZoneRadio(), loadNWSPoint(), loadOpenMeteo14Day()]);
-      document.getElementById('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+      await Promise.allSettled([loadAlerts(), loadZoneRadio(), loadNWSPoint(), loadOpenMeteoRidge(), loadAfd()]);
+      document.getElementById('updated').textContent =
+        'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
     async function loadAlerts() {
       const box = document.getElementById('alerts');
-      const res = await fetch(`https://api.weather.gov/alerts/active/zone/${ZONE}`);
-      const data = await res.json();
-      if (data.features && data.features.length > 0) {
+      const data = await fetchJsonSafe(`https://api.weather.gov/alerts/active/zone/${ZONE}`);
+      if (data && data.features && data.features.length > 0) {
         box.style.display = 'block';
         box.innerHTML = data.features.map(f =>
           `<strong>⚠️ ${f.properties.headline}</strong><div>${f.properties.description}</div>`
-        ).join('<hr style="border-color:#ef4444;margin:0.5rem 0">');
+        ).join('<hr style="border-color:#ef4444;margin:0.6rem 0">');
       } else {
         box.style.display = 'none';
       }
@@ -184,9 +877,12 @@
 
     async function loadZoneRadio() {
       const el = document.getElementById('radio-text');
-      const res = await fetch(`https://api.weather.gov/zones/forecast/${ZONE}/forecast`);
-      const data = await res.json();
-      const periods = (data.properties?.periods || []).slice(0, 3);
+      const data = await fetchJsonSafe(`https://api.weather.gov/zones/forecast/${ZONE}/forecast`);
+      const periods = (data?.properties?.periods || []).slice(0, 3);
+      if (!periods.length) {
+        el.textContent = 'Zone WVZ523 broadcast temporarily unavailable from api.weather.gov.';
+        return;
+      }
       el.innerHTML = periods.map(p =>
         `<div class="radio-item"><b>${p.name}:</b> ${p.detailedForecast}</div>`
       ).join('');
@@ -194,12 +890,16 @@
 
     async function loadNWSPoint() {
       const container = document.getElementById('nws-grid');
-      const ptRes = await fetch(`https://api.weather.gov/points/${LAT},${LON}`);
-      const ptData = await ptRes.json();
-      const fcRes = await fetch(ptData.properties.forecast);
-      const fcData = await fcRes.json();
-
-      container.innerHTML = fcData.properties.periods.slice(0, 10).map(p => `
+      const z = ZONES.ridge;
+      const ptData = await fetchJsonSafe(`https://api.weather.gov/points/${z.lat},${z.lon}`);
+      const fcUrl = ptData?.properties?.forecast;
+      const fcData = fcUrl ? await fetchJsonSafe(fcUrl) : null;
+      const periods = (fcData?.properties?.periods || []).slice(0, 10);
+      if (!periods.length) {
+        container.textContent = 'NWS point forecast temporarily unavailable from api.weather.gov.';
+        return;
+      }
+      container.innerHTML = periods.map(p => `
         <div class="nws-period">
           <div class="hdr">
             <span>${p.name}</span>
@@ -213,46 +913,446 @@
       `).join('');
     }
 
-    async function loadOpenMeteo14Day() {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&elevation=1478&current=temperature_2m,relative_humidity_2m,wet_bulb_temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,wet_bulb_temperature_2m_max,wet_bulb_temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=14`;
-      const res = await fetch(url);
-      const data = await res.json();
+    async function fetchZoneBundle(zoneId) {
+      if (zoneCache[zoneId]) return zoneCache[zoneId];
+      const z = ZONES[zoneId];
+      const omUrl =
+        `https://api.open-meteo.com/v1/forecast?latitude=${z.lat}&longitude=${z.lon}&elevation=${z.elevationM}` +
+        `&current=temperature_2m,relative_humidity_2m,wet_bulb_temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+        `&hourly=temperature_2m,wet_bulb_temperature_2m,relative_humidity_2m,precipitation_probability,snowfall,freezing_level_height,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code` +
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,wet_bulb_temperature_2m_max,wet_bulb_temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max,wind_direction_10m_dominant` +
+        `&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=14`;
 
-      // Current Ridge Conditions + Wet Bulb
-      const c = data.current;
-      const wb = c.wet_bulb_temperature_2m;
-      document.getElementById('current-temp').textContent = `${Math.round(c.temperature_2m)}°F`;
-      document.getElementById('current-wb').textContent = `Wet Bulb: ${wb.toFixed(1)}°F (${c.relative_humidity_2m}% RH)`;
-      document.getElementById('current-details').innerHTML =
-        `${WMO_CODES[c.weather_code] || 'Ridge Conditions'} • Feels like <b>${Math.round(c.apparent_temperature)}°F</b> • Snowmaking: ${snowgunBadge(wb)}<br>` +
-        `Wind: <b>${Math.round(c.wind_speed_10m)} mph</b> (Gusts <b>${Math.round(c.wind_gusts_10m)} mph</b>)`;
+      const ecUrl =
+        `https://api.open-meteo.com/v1/ecmwf?latitude=${z.lat}&longitude=${z.lon}&elevation=${z.elevationM}` +
+        `&daily=snowfall_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=10`;
 
-      // 14-Day Table
-      const d = data.daily;
-      const tbody = document.getElementById('extended-body');
-      tbody.innerHTML = d.time.map((dateStr, i) => {
-        const dt = new Date(dateStr + 'T12:00:00');
+      const altZ = zoneId === 'base' ? ZONES.summit : ZONES.base;
+      const altUrl =
+        `https://api.open-meteo.com/v1/forecast?latitude=${altZ.lat}&longitude=${altZ.lon}&elevation=${altZ.elevationM}` +
+        `&current=temperature_2m,wet_bulb_temperature_2m&temperature_unit=fahrenheit&timezone=America%2FNew_York`;
+
+      const [om, ec, alt] = await Promise.all([fetchJsonSafe(omUrl), fetchJsonSafe(ecUrl), fetchJsonSafe(altUrl)]);
+      if (!om) throw new Error('Open-Meteo telemetry unavailable');
+      const bundle = processZoneTelemetry(z, om, ec, alt);
+      zoneCache[zoneId] = bundle;
+      return bundle;
+    }
+
+    function processZoneTelemetry(z, om, ec, alt) {
+      const ecMap = {};
+      if (ec?.daily?.time) {
+        ec.daily.time.forEach((dt, i) => {
+          if (typeof ec.daily.snowfall_sum?.[i] === 'number') ecMap[dt] = ec.daily.snowfall_sum[i];
+        });
+      }
+
+      const h = om.hourly;
+      const hourly = h.time.map((iso, idx) => {
+        const [dateKey, tPart] = iso.split('T');
+        const hour = Number((tPart || '00:00').split(':')[0]);
+        const hourLabel = hour === 0 ? '12 AM' : hour === 12 ? '12 PM' : hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
+        const tempF = Number(h.temperature_2m?.[idx] ?? 32);
+        const rhPct = Math.round(Number(h.relative_humidity_2m?.[idx] ?? 80));
+        const wb = typeof h.wet_bulb_temperature_2m?.[idx] === 'number'
+          ? Number(h.wet_bulb_temperature_2m[idx])
+          : calculateWetBulbF(tempF, rhPct);
+        const wSpd = Number(h.wind_speed_10m?.[idx] ?? 0);
+        const wDir = Number(h.wind_direction_10m?.[idx] ?? 0);
+        const upslope = wDir >= 280 && wDir <= 340 && wSpd >= 8 && rhPct >= 75 && tempF <= 33.5;
+        return {
+          iso, dateKey, hour, hourLabel,
+          tempF: Math.round(tempF * 10) / 10,
+          wetBulbF: Math.round(wb * 10) / 10,
+          rhPct,
+          snowIn: Number(h.snowfall?.[idx] ?? 0),
+          freezeFt: Math.round(Number(h.freezing_level_height?.[idx] ?? 4500)),
+          sm: classifySnowmaking(wb),
+          upslope
+        };
+      });
+
+      const byDate = {};
+      hourly.forEach(pt => {
+        if (!byDate[pt.dateKey]) byDate[pt.dateKey] = [];
+        byDate[pt.dateKey].push(pt);
+      });
+
+      const nowEast = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit'
+      }).format(new Date()).replace(' ', 'T');
+      let curIdx = hourly.findIndex(p => p.iso.startsWith(nowEast));
+      if (curIdx < 0) curIdx = 0;
+
+      const d = om.daily;
+      const daily = d.time.map((dateKey, i) => {
+        const dt = new Date(dateKey + 'T12:00:00');
+        const dayShort = i === 0 ? 'Today' : dt.toLocaleDateString('en-US', { weekday: 'short' });
         const label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-        const snow = d.snowfall_sum[i] || 0;
-        const snowCell = snow > 0 ? `<span class="snow-badge">${snow.toFixed(1)}"</span>` : '—';
-        const wbHi = Math.round(d.wet_bulb_temperature_2m_max[i]);
-        const wbLo = Math.round(d.wet_bulb_temperature_2m_min[i]);
+        const slots = byDate[dateKey] || [];
+        const gfsSnow = Math.round(Number(d.snowfall_sum?.[i] ?? 0) * 10) / 10;
+        const ecSnow = ecMap[dateKey] !== undefined ? Math.round(ecMap[dateKey] * 10) / 10 : null;
+        const blended = ecSnow !== null ? Math.round(((gfsSnow + ecSnow) / 2) * 10) / 10 : gfsSnow;
+        const primeH = slots.filter(s => s.sm.status === 'prime').length;
+        const goH = slots.filter(s => s.sm.status === 'go').length;
+        const margH = slots.filter(s => s.sm.status === 'marginal').length;
+        const wbHi = Math.round(Number(d.wet_bulb_temperature_2m_max?.[i] ?? 32) * 10) / 10;
+        const wbLo = Math.round(Number(d.wet_bulb_temperature_2m_min?.[i] ?? 32) * 10) / 10;
+        const minFreeze = slots.length ? Math.min(...slots.map(s => s.freezeFt)) : null;
+        return {
+          dateKey, dayShort, label,
+          code: d.weather_code[i],
+          cond: WMO_CODES[d.weather_code[i]] || 'Mountain Clouds',
+          hi: Math.round(d.temperature_2m_max[i]),
+          lo: Math.round(d.temperature_2m_min[i]),
+          wbHi, wbLo,
+          pop: Math.round(d.precipitation_probability_max[i] ?? 0),
+          gfsSnow, ecSnow, blended,
+          quality: estimateSnowQuality(wbLo, blended),
+          gust: Math.round(d.wind_gusts_10m_max[i] ?? 0),
+          cardinal: degreesToCardinal(d.wind_direction_10m_dominant?.[i]),
+          primeH, goH, margH,
+          totalSmH: primeH + goH,
+          winLabel: summarizeWindow(slots),
+          upslopeH: slots.filter(s => s.upslope).length,
+          minFreeze,
+          slots
+        };
+      });
+
+      const next24 = hourly.slice(curIdx, curIdx + 24);
+      const next72 = hourly.slice(curIdx, curIdx + 72);
+      const next168 = hourly.slice(curIdx, curIdx + 168);
+      const sumSnow = arr => Math.round(arr.reduce((a, p) => a + p.snowIn, 0) * 10) / 10;
+
+      const c = om.current;
+      const cWb = typeof c.wet_bulb_temperature_2m === 'number'
+        ? c.wet_bulb_temperature_2m
+        : calculateWetBulbF(c.temperature_2m, c.relative_humidity_2m);
+      const cSm = classifySnowmaking(cWb);
+
+      let nextWin = 'No ≤28°F wet-bulb window in next 7 days';
+      if (cSm.status === 'prime' || cSm.status === 'go') {
+        let run = 0;
+        for (const p of next168) {
+          if (p.sm.status === 'prime' || p.sm.status === 'go') run++;
+          else break;
+        }
+        nextWin = `Active right now (${run}h continuous ≤28°F WB window)`;
+      } else {
+        const nxt = next168.find(p => p.sm.status === 'prime' || p.sm.status === 'go');
+        if (nxt) {
+          const dLbl = new Date(nxt.dateKey + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
+          nextWin = `Next window: ${dLbl} ${nxt.hourLabel} (${nxt.wetBulbF.toFixed(1)}°F WB)`;
+        }
+      }
+
+      const summitTemp = z.id === 'base' ? alt?.current?.temperature_2m : c.temperature_2m;
+      const baseTemp = z.id === 'base' ? c.temperature_2m : alt?.current?.temperature_2m;
+
+      return {
+        zone: z,
+        current: {
+          tempF: c.temperature_2m,
+          feelsF: Math.round(c.apparent_temperature),
+          wbF: cWb,
+          rh: Math.round(c.relative_humidity_2m),
+          code: c.weather_code,
+          cond: WMO_CODES[c.weather_code] || 'Ridge Conditions',
+          wind: Math.round(c.wind_speed_10m),
+          cardinal: degreesToCardinal(c.wind_direction_10m),
+          gust: Math.round(c.wind_gusts_10m),
+          freezeFt: hourly[curIdx]?.freezeFt ?? 4500,
+          upslope: hourly[curIdx]?.upslope ?? false,
+          sm: cSm
+        },
+        summitTemp: typeof summitTemp === 'number' ? Math.round(summitTemp) : null,
+        baseTemp: typeof baseTemp === 'number' ? Math.round(baseTemp) : null,
+        totals: {
+          s24: sumSnow(next24),
+          s72: sumSnow(next72),
+          s7d: Math.round(daily.slice(0, 7).reduce((a, x) => a + x.blended, 0) * 10) / 10,
+          sm24: next24.filter(p => p.sm.status === 'prime' || p.sm.status === 'go').length,
+          sm7d: next168.filter(p => p.sm.status === 'prime' || p.sm.status === 'go').length,
+          nextWin
+        },
+        hourly7d: next168,
+        daily
+      };
+    }
+
+    async function loadOpenMeteoRidge() {
+      const b = await fetchZoneBundle('ridge');
+      const c = b.current;
+      document.getElementById('current-temp').textContent = `${Math.round(c.tempF)}°F`;
+      document.getElementById('current-wb').textContent = `Wet Bulb: ${c.wbF.toFixed(1)}°F (${c.rh}% RH)`;
+      document.getElementById('current-details').innerHTML =
+        `${c.cond} • Feels like <b>${c.feelsF}°F</b> • Snowmaking: ${snowgunBadge(c.wbF)}<br>` +
+        `Wind: <b>${c.wind} mph ${c.cardinal}</b> (Gusts <b>${c.gust} mph</b>)`;
+
+      document.getElementById('extended-body').innerHTML = b.daily.map(day => {
+        const snowCell = day.gfsSnow > 0 ? `<span class="snow-badge">${day.gfsSnow.toFixed(1)}"</span>` : '—';
         return `
           <tr>
-            <td><b>${label}</b></td>
-            <td>${WMO_CODES[d.weather_code[i]] || '—'}</td>
-            <td>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°F</td>
-            <td><b>${wbHi}° / ${wbLo}°F</b></td>
-            <td>${snowgunBadge(d.wet_bulb_temperature_2m_min[i])}</td>
-            <td>${d.precipitation_probability_max[i] ?? 0}%</td>
+            <td><b>${day.label}</b></td>
+            <td class="wrap-cell">${day.cond}</td>
+            <td>${day.hi}° / ${day.lo}°F</td>
+            <td><b>${Math.round(day.wbHi)}° / ${Math.round(day.wbLo)}°F</b></td>
+            <td>${snowgunBadge(day.wbLo)}</td>
+            <td>${day.pop}%</td>
             <td>${snowCell}</td>
-            <td>${Math.round(d.wind_gusts_10m_max[i])} mph</td>
+            <td>${day.gust} mph</td>
           </tr>
         `;
       }).join('');
     }
 
-    loadAll();
+    /* ---------------- TAB 2: SNOW & SNOWMAKING ---------------- */
+    async function loadSnowTab(zoneId) {
+      const b = await fetchZoneBundle(zoneId);
+      const c = b.current;
+      const st = STATUS_STYLE[c.sm.status];
+
+      document.getElementById('snow-card1-title').textContent = `Right Now • ${b.zone.shortLabel}`;
+      document.getElementById('snow-now-temp').textContent = `${Math.round(c.tempF)}°F`;
+      document.getElementById('snow-now-feels').textContent = `Feels like ${c.feelsF}°F`;
+      document.getElementById('snow-now-cond').textContent = c.cond;
+      document.getElementById('snow-now-wind').innerHTML = `Wind: <b>${c.wind} mph ${c.cardinal}</b> (Gusts <b>${c.gust} mph</b>)`;
+      document.getElementById('snow-now-spread').innerHTML =
+        b.summitTemp !== null && b.baseTemp !== null
+          ? `↕ <b>Summit 4,848':</b> ${b.summitTemp}°F vs. <b>Base 3,348':</b> ${b.baseTemp}°F`
+          : `Elevation: ${b.zone.elevationFt.toLocaleString()} ft`;
+
+      const gunCard = document.getElementById('snow-gun-card');
+      gunCard.style.borderColor = st.border;
+      gunCard.style.background = st.bg;
+      document.getElementById('snow-gun-badge').innerHTML =
+        `<span style="background:${st.border};color:#fff;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.74rem;font-weight:800;">${c.sm.label}</span>`;
+      document.getElementById('snow-gun-wb').innerHTML =
+        `Wet Bulb: ${c.wbF.toFixed(1)}°F <span style="font-size:0.8rem;color:var(--muted);font-weight:600;">(${c.rh}% RH)</span>`;
+      document.getElementById('snow-gun-next').textContent = b.totals.nextWin;
+      document.getElementById('snow-gun-hours').innerHTML =
+        `Next 7 Days: <b>${b.totals.sm7d} hrs</b> of ≤28°F snowmaking (<b>${b.totals.sm24}h</b> in next 24h)`;
+
+      document.getElementById('snow-24h').textContent = `${b.totals.s24.toFixed(1)}"`;
+      document.getElementById('snow-72h').textContent = `${b.totals.s72.toFixed(1)}"`;
+      document.getElementById('snow-7d').textContent = `${b.totals.s7d.toFixed(1)}"`;
+      document.getElementById('snow-freeze').innerHTML =
+        `Freeze Level: <b>${c.freezeFt.toLocaleString()} ft</b> ${c.freezeFt < b.zone.elevationFt ? '(Below ridge — all snow)' : '(Above ridge)'}`;
+      document.getElementById('snow-upslope').innerHTML = c.upslope
+        ? `<span class="snow-badge">❄️ Allegheny WNW Upslope Snow Active</span>`
+        : '';
+
+      // Mountain Ops
+      const liftLbl = c.gust >= 42 ? '⚠️ High Ridge Gusts (Hold Risk)' : c.gust >= 28 ? '🌬️ Breezy on Ridge' : '✅ Lifts Normal';
+      const isFrzPrecip = [56,57,66,67,73,75,85,86].includes(c.code);
+      const roadLbl = (isFrzPrecip || b.totals.s24 >= 2)
+        ? '❄️ Winter Driving Conditions'
+        : (c.tempF <= 32 && (b.totals.s24 >= 0.3 || [45,48,71,77].includes(c.code)))
+          ? '⚠️ Slick Spots & Rime Fog'
+          : '✅ Clear Mountain Access';
+      const roadDet = (isFrzPrecip || b.totals.s24 >= 2)
+        ? 'Snow/ice likely on WV-66 & Snowshoe Drive — AWD/4WD recommended.'
+        : 'Watch shaded switchbacks & deer on WV-66 / Route 219.';
+      document.getElementById('ops-lifts').textContent = `🚡 ${liftLbl}`;
+      document.getElementById('ops-roads').textContent = `🚗 ${roadLbl}`;
+      document.getElementById('ops-detail').textContent = roadDet;
+
+      // 7-Day Grid
+      document.getElementById('day7-title').textContent = `7-Day Snow & Snowgun Forecast (${b.zone.shortLabel})`;
+      document.getElementById('day7-grid').innerHTML = b.daily.slice(0, 7).map(day => `
+        <div class="day7-card ${day.blended >= 1 ? 'snowy' : ''}">
+          <div style="font-weight:800;font-size:0.9rem;">${day.dayShort}</div>
+          <div style="font-size:0.76rem;color:var(--muted);min-height:2rem;">${day.cond}</div>
+          <div style="font-weight:800;font-size:0.95rem;">${day.hi}° <span style="color:var(--muted);font-weight:600;font-size:0.82rem;">/ ${day.lo}°F</span></div>
+          <div style="display:flex;flex-direction:column;gap:0.3rem;">
+            ${day.blended > 0
+              ? `<span class="snow-badge">❄️ ${day.blended.toFixed(1)}" snow</span>`
+              : `<span style="font-size:0.75rem;color:var(--muted);">Precip: ${day.pop}%</span>`}
+            ${day.totalSmH > 0
+              ? `<span class="gun-yes">⚡ ${day.totalSmH}h snowguns</span>`
+              : `<span style="font-size:0.75rem;color:var(--muted);">Guns: Off</span>`}
+          </div>
+        </div>
+      `).join('');
+
+      // 10-Day 24-Hour Snowmaking Heatmap
+      document.getElementById('hm-title').textContent = `Daily Snowmaking Possibilities & Hourly Window Graph (${b.zone.shortLabel})`;
+      document.getElementById('hm-rows').innerHTML = b.daily.slice(0, 10).map(day => {
+        const winColor = day.totalSmH >= 12 ? '#4ade80' : day.totalSmH > 0 ? '#38bdf8' : '#94a3b8';
+        const cells = day.slots.map(s => {
+          const tip = `${day.dayShort} ${s.hourLabel}: Wet Bulb ${s.wetBulbF.toFixed(1)}°F • Air ${Math.round(s.tempF)}°F (${s.rhPct}% RH) • ${s.sm.shortLabel}`;
+          return `<div class="hm-cell" style="background:${STATUS_STYLE[s.sm.status].bar};grid-column:span 1;" title="${tip}" onmouseenter="setReadout('${tip.replace(/'/g, "\\'")}')" onclick="setReadout('${tip.replace(/'/g, "\\'")}')"></div>`;
+        }).join('');
+        return `
+          <div class="hm-row">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+              <b style="font-size:0.84rem;">${day.label}</b>
+              <span style="font-size:0.74rem;color:var(--muted);font-weight:700;">Lo ${Math.round(day.wbLo)}° WB</span>
+            </div>
+            <div class="hm-bars" style="grid-template-columns:repeat(${Math.max(1, day.slots.length)}, 1fr);">${cells}</div>
+            <div class="hm-win" style="text-align:right;font-size:0.78rem;font-weight:800;color:${winColor};">${day.winLabel}</div>
+          </div>
+        `;
+      }).join('');
+
+      // 7-Day Continuous SVG Wet-Bulb Chart
+      renderWetBulbChart(b.hourly7d);
+
+      // 14-Day Multi-Model Pro Ensemble Table
+      document.getElementById('pro-ensemble-body').innerHTML = b.daily.map(day => {
+        const gfsStr = day.gfsSnow > 0 ? `<b>${day.gfsSnow.toFixed(1)}"</b>` : '—';
+        const ecStr = day.ecSnow !== null ? (day.ecSnow > 0 ? `<b>${day.ecSnow.toFixed(1)}"</b>` : '—') : '<span style="color:var(--muted)">N/A (&gt;10d)</span>';
+        const smStr = day.totalSmH > 0
+          ? `<span class="gun-yes">${day.totalSmH}h (${day.primeH}h prime)</span>`
+          : day.margH > 0 ? `<span class="gun-marg">Marginal (${day.margH}h)</span>` : '<span style="color:var(--muted)">Off</span>';
+        const upStr = day.upslopeH >= 4 ? ` <span class="snow-badge" style="font-size:0.68rem;">Upslope ${day.upslopeH}h</span>` : '';
+        return `
+          <tr>
+            <td><b>${day.label}</b></td>
+            <td class="wrap-cell">${day.cond}${upStr}</td>
+            <td><b>${day.hi}°</b> / ${day.lo}°F</td>
+            <td>${Math.round(day.wbHi)}° / <b>${Math.round(day.wbLo)}°F</b></td>
+            <td>${smStr}</td>
+            <td>${gfsStr}</td>
+            <td>${ecStr}</td>
+            <td style="color:var(--muted);font-size:0.8rem;">${day.quality}</td>
+            <td>${day.minFreeze !== null ? day.minFreeze.toLocaleString() + "'" : '—'}</td>
+            <td>${day.gust} mph ${day.cardinal}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setReadout(txt) {
+      document.getElementById('hm-readout').textContent = txt;
+    }
+
+    function renderWetBulbChart(points) {
+      chartSlice = points.slice(0, 168);
+      if (!chartSlice.length) return;
+      const W = 940, H = 260, padL = 42, padR = 16, padT = 18, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      const allT = chartSlice.flatMap(p => [p.tempF, p.wetBulbF, 28, 24]);
+      const minT = Math.floor((Math.min(...allT) - 4) / 5) * 5;
+      const maxT = Math.ceil((Math.max(...allT) + 4) / 5) * 5;
+      const span = Math.max(10, maxT - minT);
+
+      const toX = i => padL + (i / Math.max(1, chartSlice.length - 1)) * plotW;
+      const toY = t => padT + ((maxT - t) / span) * plotH;
+
+      const y28 = toY(28), y24 = toY(24);
+      const wbPath = chartSlice.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(p.wetBulbF).toFixed(1)}`).join(' ');
+      const airPath = chartSlice.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(p.tempF).toFixed(1)}`).join(' ');
+
+      let gridSvg = '';
+      for (let t = minT; t <= maxT; t += 10) {
+        const y = toY(t);
+        gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.16)" />`;
+        gridSvg += `<text x="${padL - 7}" y="${y + 4}" text-anchor="end" font-size="11" fill="#94a3b8">${t}°</text>`;
+      }
+
+      chartSlice.forEach((p, idx) => {
+        if (p.hour === 0 || idx === 0) {
+          const x = toX(idx);
+          const lbl = new Date(p.dateKey + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' });
+          gridSvg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.2)" stroke-dasharray="3,3" />`;
+          gridSvg += `<text x="${x + 4}" y="${H - 10}" font-size="11" font-weight="600" fill="#cbd5e1">${lbl}</text>`;
+        }
+      });
+
+      const greenZone = y28 < padT + plotH
+        ? `<rect x="${padL}" y="${Math.max(padT, y28)}" width="${plotW}" height="${Math.max(0, padT + plotH - Math.max(padT, y28))}" fill="rgba(16,185,129,0.10)" />`
+        : '';
+      const cyanZone = y24 < padT + plotH
+        ? `<rect x="${padL}" y="${Math.max(padT, y24)}" width="${plotW}" height="${Math.max(0, padT + plotH - Math.max(padT, y24))}" fill="rgba(6,182,212,0.12)" />`
+        : '';
+      const line28 = (y28 >= padT && y28 <= padT + plotH)
+        ? `<line x1="${padL}" y1="${y28}" x2="${W - padR}" y2="${y28}" stroke="#10b981" stroke-width="1.8" stroke-dasharray="6,4" />`
+        : '';
+      const line24 = (y24 >= padT && y24 <= padT + plotH)
+        ? `<line x1="${padL}" y1="${y24}" x2="${W - padR}" y2="${y24}" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="2,4" />`
+        : '';
+
+      document.getElementById('wb-chart-container').innerHTML = `
+        <svg id="wb-svg" viewBox="0 0 ${W} ${H}" style="width:100%;min-width:640px;height:auto;display:block;cursor:crosshair;">
+          ${greenZone}${cyanZone}${gridSvg}${line28}${line24}
+          <path d="${airPath}" fill="none" stroke="#f97316" stroke-width="1.75" opacity="0.85" />
+          <path d="${wbPath}" fill="none" stroke="#06b6d4" stroke-width="2.6" />
+          <g id="wb-cursor" style="display:none;">
+            <line id="wb-cur-line" y1="${padT}" y2="${padT + plotH}" stroke="#f8fafc" stroke-width="1.2" opacity="0.5" />
+            <circle id="wb-cur-air" r="4" fill="#f97316" stroke="#fff" stroke-width="1.5" />
+            <circle id="wb-cur-wb" r="5" fill="#06b6d4" stroke="#fff" stroke-width="1.5" />
+          </g>
+        </svg>
+      `;
+
+      const svg = document.getElementById('wb-svg');
+      const curG = document.getElementById('wb-cursor');
+      const curLine = document.getElementById('wb-cur-line');
+      const curAir = document.getElementById('wb-cur-air');
+      const curWb = document.getElementById('wb-cur-wb');
+
+      const onPointer = (clientX) => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((clientX - rect.left) / rect.width) * W;
+        const clamped = Math.max(padL, Math.min(W - padR, relX));
+        const idx = Math.max(0, Math.min(chartSlice.length - 1, Math.round(((clamped - padL) / plotW) * (chartSlice.length - 1))));
+        const pt = chartSlice[idx];
+        const x = toX(idx);
+        curG.style.display = 'block';
+        curLine.setAttribute('x1', x); curLine.setAttribute('x2', x);
+        curAir.setAttribute('cx', x); curAir.setAttribute('cy', toY(pt.tempF));
+        curWb.setAttribute('cx', x); curWb.setAttribute('cy', toY(pt.wetBulbF));
+        curWb.setAttribute('fill', pt.wetBulbF <= 28 ? '#10b981' : '#06b6d4');
+        setReadout(`${pt.dateKey.slice(5)} ${pt.hourLabel}: Air ${Math.round(pt.tempF)}°F • Wet Bulb ${pt.wetBulbF.toFixed(1)}°F (${pt.rhPct}% RH) • ${pt.sm.shortLabel}`);
+      };
+
+      svg.addEventListener('mousemove', e => onPointer(e.clientX));
+      svg.addEventListener('touchmove', e => { if (e.touches[0]) onPointer(e.touches[0].clientX); }, { passive: true });
+      svg.addEventListener('mouseleave', () => { curG.style.display = 'none'; });
+    }
+
+    async function loadAfd() {
+      const list = await fetchJsonSafe('https://api.weather.gov/products/types/AFD/locations/RLX');
+      const latestId = list?.['@graph']?.[0]?.id;
+      if (!latestId) {
+        document.getElementById('afd-box').textContent = 'AFD temporarily unavailable from api.weather.gov.';
+        return;
+      }
+      const prod = await fetchJsonSafe(`https://api.weather.gov/products/${latestId}`);
+      const txt = prod?.productText || '';
+      document.getElementById('afd-meta').textContent = prod?.issuanceTime
+        ? 'Issued ' + new Date(prod.issuanceTime).toLocaleString() + ' • NWS Charleston, WV (RLX)'
+        : 'NWS Charleston, WV (RLX)';
+      document.getElementById('afd-box').textContent = txt.slice(0, 3200) + (txt.length > 3200 ? '\n\n[Truncated — full discussion at weather.gov/rlx]' : '');
+    }
+
+    function updateCalculator() {
+      const t = Number(document.getElementById('calc-temp').value);
+      const rh = Number(document.getElementById('calc-rh').value);
+      document.getElementById('calc-temp-lbl').textContent = `${t}°F`;
+      document.getElementById('calc-rh-lbl').textContent = `${rh}%`;
+      const wb = calculateWetBulbF(t, rh);
+      const sm = classifySnowmaking(wb);
+      const st = STATUS_STYLE[sm.status];
+      document.getElementById('calc-result').style.borderColor = st.border;
+      document.getElementById('calc-result').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <span style="font-size:1.25rem;font-weight:800;">Wet Bulb: ${wb.toFixed(1)}°F</span>
+          <span style="background:${st.border};color:#fff;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.75rem;font-weight:800;">${sm.label}</span>
+        </div>
+        <div style="font-size:0.82rem;color:var(--muted);margin-top:0.35rem;">
+          Estimated Snowgun Output Capacity: <b style="color:var(--text);">${sm.capacityPct}%</b>
+        </div>
+      `;
+    }
+
+    updateCalculator();
+    loadWeatherTab().then(() => {
+      if (activeTab === 'snow') switchTab('snow');
+    });
   </script>
 </body>
 </html>

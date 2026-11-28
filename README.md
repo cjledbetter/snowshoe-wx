@@ -3,7 +3,7 @@
 Hyper-local elevation-pinned weather, **hourly wet-bulb snowmaking windows (`≤28°F WB` / `≤24°F Prime`)**, multi-model snowfall ensemble (`NOAA HRRR/GFS + European ECMWF`), and live **KXI74 (`162.525 MHz` / `Zone WVZ523`)** NOAA Weather Radio telemetry for Snowshoe Mountain Resort, WV.
 
 - **Live Direct-Booking Integrated Forecast:** [`https://snowshoeresortrentals.us/weather`](https://snowshoeresortrentals.us/weather)
-- **GitHub Pages Standalone Dashboard:** [`https://cjledbetter.github.io/snowshoe-wx/`](https://cjledbetter.github.io/snowshoe-wx/)
+- **GitHub Pages Standalone Dashboard (Weather + Snow & Snowmaking Tabs):** [`https://cjledbetter.github.io/snowshoe-wx/`](https://cjledbetter.github.io/snowshoe-wx/) ([`#snow` direct tab link](https://cjledbetter.github.io/snowshoe-wx/#snow))
 
 ## Terminal App Shortcuts (Omarchy / Linux / macOS)
 
