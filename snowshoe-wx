@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""
+snowshoe-wx — Hyper-Local Snowshoe Mountain Weather & Wet-Bulb Snowmaking Terminal App
+Coordinates: Summit 4,848' (38.4016, -79.9934) | Ridgewood 4,680' | Western Base 3,348'
+NOAA Radio: KXI74 (162.525 MHz) • Zone WVZ523 • NWS Charleston (RLX Grid 120,76)
+"""
+
+import argparse
+import datetime as dt
+import json
+import math
+import os
+import re
+import select
+import subprocess
+import sys
+import termios
+import tty
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+# ANSI Truecolor / 256-color Palette
+RESET = "\033[0m"
+BOLD = "\033[1m"
+DIM = "\033[2m"
+CYAN = "\033[38;2;56;189;248m"
+PRIME_CYAN = "\033[38;2;6;182;212m"
+GREEN = "\033[38;2;74;222;128m"
+AMBER = "\033[38;2;251;191;36m"
+ORANGE = "\033[38;2;249;115;22m"
+RED = "\033[38;2;248;113;113m"
+MUTED = "\033[38;2;148;163;184m"
+SNOW = "\033[38;2;186;230;253m"
+WHITE = "\033[38;2;248;250;252m"
+
+ZONES = {
+    "summit": {
+        "label": "Summit & South Mtn (4,848')",
+        "elev_ft": 4848,
+        "elev_m": 1478,
+        "lat": 38.4016,
+        "lon": -79.9934,
+        "units": "222A Top of the World & 112B Snowcrest",
+    },
+    "village": {
+        "label": "North Ridge / Ridgewood (4,680')",
+        "elev_ft": 4680,
+        "elev_m": 1426,
+        "lat": 38.4226,
+        "lon": -79.9957,
+        "units": "50 Ridgewood & 52 Ridgewood",
+    },
+    "base": {
+        "label": "Western Territory Base (3,348')",
+        "elev_ft": 3348,
+        "elev_m": 1020,
+        "lat": 38.4095,
+        "lon": -80.0145,
+        "units": "Cupp Run & Shay's Revenge Bottom Lift",
+    },
+}
+
+WMO_CODES = {
+    0: "Clear", 1: "Mainly Clear", 2: "Partly Cloudy", 3: "Overcast",
+    45: "Rime Fog", 48: "Freezing Fog", 51: "Lt Drizzle", 53: "Drizzle",
+    55: "Dense Drizzle", 56: "Frz Drizzle", 57: "Hvy Frz Drizzle",
+    61: "Light Rain", 63: "Rain", 65: "Heavy Rain", 66: "Freezing Rain",
+    67: "Hvy Frz Rain", 71: "Light Snow", 73: "Moderate Snow", 75: "Heavy Snow",
+    77: "Snow Grains", 80: "Showers", 81: "Mod Showers", 82: "Heavy Showers",
+    85: "Snow Showers", 86: "Hvy Snow Showers", 95: "Thunderstorm",
+}
+
+NWS_ZONE = "WVZ523"
+HEADERS = {"User-Agent": "SnowshoeResortRentals-WX/2.0 (https://snowshoeresortrentals.us/weather)"}
+
+
+def fetch_json(url: str, timeout: float = 9.0):
+    try:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def calc_wet_bulb_f(temp_f: float, rh: float) -> float:
+    rh_c = max(5.0, min(100.0, rh))
+    tc = (temp_f - 32.0) * 5.0 / 9.0
+    twc = (
+        tc * math.atan(0.151977 * math.sqrt(rh_c + 8.313659))
+        + math.atan(tc + rh_c)
+        - math.atan(rh_c - 1.676331)
+        + 0.00391838 * (rh_c ** 1.5) * math.atan(0.023101 * rh_c)
+        - 4.686035
+    )
+    return round(twc * 9.0 / 5.0 + 32.0, 1)
+
+
+def deg_to_cardinal(deg) -> str:
+    if deg is None:
+        return "CALM"
+    dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+    return dirs[round((float(deg) % 360) / 22.5) % 16]
+
+
+def gun_tier(wb_f: float) -> str:
+    if wb_f <= 24.0:
+        return "prime"
+    if wb_f <= 28.0:
+        return "go"
+    if wb_f <= 30.0:
+        return "marginal"
+    return "off"
+
+
+def gun_badge(wb_f: float) -> str:
+    t = gun_tier(wb_f)
+    if t == "prime":
+        return f"{PRIME_CYAN}{BOLD}❄️ PRIME MAX (≤24°F){RESET}"
+    if t == "go":
+        return f"{GREEN}{BOLD}❄️ SNOWGUNS GO (≤28°F){RESET}"
+    if t == "marginal":
+        return f"{AMBER}⚠️ MARGINAL (28–30°F){RESET}"
+    return f"{MUTED}— PAUSED (>30°F){RESET}"
+
+
+def load_all_data(zone_key: str = "summit") -> dict:
+    z = ZONES[zone_key]
+    alt = ZONES["summit"] if zone_key == "base" else ZONES["base"]
+
+    om_url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={z['lat']}&longitude={z['lon']}&elevation={z['elev_m']}"
+        "&current=temperature_2m,relative_humidity_2m,wet_bulb_temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+        "&hourly=temperature_2m,wet_bulb_temperature_2m,relative_humidity_2m,snowfall,freezing_level_height,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code"
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,wet_bulb_temperature_2m_max,wet_bulb_temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max,wind_direction_10m_dominant"
+        "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=14"
+    )
+    ec_url = (
+        f"https://api.open-meteo.com/v1/ecmwf?latitude={z['lat']}&longitude={z['lon']}&elevation={z['elev_m']}"
+        "&daily=snowfall_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=10"
+    )
+    alt_url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={alt['lat']}&longitude={alt['lon']}&elevation={alt['elev_m']}"
+        "&current=temperature_2m,wet_bulb_temperature_2m&temperature_unit=fahrenheit&timezone=America%2FNew_York"
+    )
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        f_om = ex.submit(fetch_json, om_url)
+        f_ec = ex.submit(fetch_json, ec_url)
+        f_alt = ex.submit(fetch_json, alt_url)
+        f_alerts = ex.submit(fetch_json, f"https://api.weather.gov/alerts/active/zone/{NWS_ZONE}")
+        f_radio = ex.submit(fetch_json, f"https://api.weather.gov/zones/forecast/{NWS_ZONE}/forecast")
+        f_pt = ex.submit(fetch_json, f"https://api.weather.gov/points/{z['lat']},{z['lon']}")
+
+        om = f_om.result()
+        ec = f_ec.result()
+        alt_d = f_alt.result()
+        alerts = f_alerts.result()
+        radio = f_radio.result()
+        pt = f_pt.result()
+
+    nws_fc = None
+    fc_url = (pt or {}).get("properties", {}).get("forecast")
+    if fc_url:
+        nws_fc = fetch_json(fc_url)
+
+    return {
+        "zone_key": zone_key,
+        "zone": z,
+        "alt_zone": alt,
+        "om": om,
+        "ec": ec,
+        "alt": alt_d,
+        "alerts": alerts,
+        "radio": radio,
+        "nws_fc": nws_fc,
+        "fetched_at": dt.datetime.now().strftime("%I:%M %p"),
+    }
+
+
+def format_window_hours(hours_wb: list[float]) -> str:
+    active = [h for h, wb in enumerate(hours_wb) if wb <= 28.0]
+    if not active:
+        marg = sum(1 for wb in hours_wb if 28.0 < wb <= 30.0)
+        return f"Marginal ({marg}h)" if marg else "Too Warm"
+    if len(active) >= 23:
+        return "All Day (24h)"
+
+    def fh(hr: int) -> str:
+        hr = hr % 24
+        if hr == 0:
+            return "12a"
+        if hr == 12:
+            return "12p"
+        return f"{hr}a" if hr < 12 else f"{hr - 12}p"
+
+    runs = []
+    s = p = active[0]
+    for h in active[1:]:
+        if h == p + 1:
+            p = h
+        else:
+            runs.append((s, p + 1))
+            s = p = h
+    runs.append((s, p + 1))
+    if len(runs) == 2 and runs[0][0] == 0 and runs[1][1] == 24:
+        return f"{fh(runs[1][0])}–{fh(runs[0][1])} ({len(active)}h)"
+    parts = ", ".join(f"{fh(a)}–{fh(b)}" for a, b in runs[:2])
+    return f"{parts} ({len(active)}h)"
+
+
+def render_wetbulb_ascii_curve(hourly_times: list[str], hourly_wbs: list[float], start_idx: int) -> str:
+    """Renders a 72-hour (3-day) ASCII/Unicode wet-bulb curve with the 28°F snowgun line."""
+    pts = hourly_wbs[start_idx:start_idx + 72]
+    tms = hourly_times[start_idx:start_idx + 72]
+    if len(pts) < 12:
+        return ""
+
+    # Downsample to 36 columns (2 hours per col) for clean 80-col terminal fit
+    cols = [pts[i] for i in range(0, len(pts), 2)]
+    col_tms = [tms[i] for i in range(0, len(tms), 2)]
+    lo = min(min(cols), 20.0)
+    hi = max(max(cols), 34.0)
+    rows = 8
+    span = max(8.0, hi - lo)
+
+    lines = [f"  {BOLD}{CYAN}72-Hour Wet-Bulb Curve (2h/col • Green/Cyan = Snowguns GO ≤28°F){RESET}"]
+    for r in range(rows, -1, -1):
+        val = lo + (r / rows) * span
+        lbl = f"{val:4.0f}°F │"
+        row_chars = []
+        for wb in cols:
+            r_wb = round(((wb - lo) / span) * rows)
+            r_28 = round(((28.0 - lo) / span) * rows)
+            if r_wb == r:
+                if wb <= 24.0:
+                    row_chars.append(f"{PRIME_CYAN}●{RESET}")
+                elif wb <= 28.0:
+                    row_chars.append(f"{GREEN}●{RESET}")
+                elif wb <= 30.0:
+                    row_chars.append(f"{AMBER}●{RESET}")
+                else:
+                    row_chars.append(f"{ORANGE}•{RESET}")
+            elif r == r_28:
+                row_chars.append(f"{GREEN}┄{RESET}")
+            else:
+                row_chars.append(" ")
+        suffix = f" {GREEN}← 28°F Snowguns GO{RESET}" if r == round(((28.0 - lo) / span) * rows) else ""
+        lines.append(f"  {MUTED}{lbl}{RESET}" + "".join(row_chars) + suffix)
+
+    lines.append(f"  {MUTED}       └" + "─" * len(cols) + f"{RESET}")
+    # Day labels along X axis
+    axis = [" "] * len(cols)
+    for idx, iso in enumerate(col_tms):
+        if iso.endswith("T00:00") or idx == 0:
+            d_lbl = dt.date.fromisoformat(iso.split("T")[0]).strftime("%a")
+            for k, ch in enumerate(d_lbl):
+                if idx + k < len(axis):
+                    axis[idx + k] = ch
+    lines.append("         " + f"{MUTED}" + "".join(axis) + f"{RESET}")
+    return "\n".join(lines)
+
+
+def print_dashboard(payload: dict, mode: str = "overview", clear: bool = False):
+    if clear:
+        sys.stdout.write("\033[2J\033[H")
+
+    z = payload["zone"]
+    om = payload["om"]
+    if not om or "current" not in om:
+        print(f"{RED}Error: Unable to reach Open-Meteo mountain telemetry.{RESET}")
+        return
+
+    c = om["current"]
+    h = om["hourly"]
+    d = om["daily"]
+
+    ec_snow = {}
+    if payload["ec"] and "daily" in payload["ec"]:
+        for k, t_str in enumerate(payload["ec"]["daily"].get("time", [])):
+            val = payload["ec"]["daily"].get("snowfall_sum", [None])[k]
+            if val is not None:
+                ec_snow[t_str] = float(val)
+
+    temp_f = float(c["temperature_2m"])
+    rh = int(c["relative_humidity_2m"])
+    wb_f = float(c.get("wet_bulb_temperature_2m", calc_wet_bulb_f(temp_f, rh)))
+    feels_f = float(c.get("apparent_temperature", temp_f))
+    wind_mph = round(float(c.get("wind_speed_10m", 0)))
+    gust_mph = round(float(c.get("wind_gusts_10m", wind_mph)))
+    wdir = float(c.get("wind_direction_10m", 0))
+    wcard = deg_to_cardinal(wdir)
+    cond = WMO_CODES.get(int(c.get("weather_code", 0)), "Mountain Clouds")
+    upslope = 280 <= wdir <= 340 and wind_mph >= 8 and rh >= 75 and temp_f <= 33.5
+
+    now_prefix = dt.datetime.now().strftime("%Y-%m-%dT%H")
+    start_idx = next((i for i, t in enumerate(h["time"]) if t.startswith(now_prefix)), 0)
+
+    snow_24h = sum(float(x or 0) for x in h["snowfall"][start_idx:start_idx + 24])
+    guns_7d = sum(1 for x in h["wet_bulb_temperature_2m"][start_idx:start_idx + 168] if float(x) <= 28.0)
+    frz_ft = round(float(h["freezing_level_height"][start_idx] or 4500))
+
+    alt_cur = (payload.get("alt") or {}).get("current")
+    alt_str = ""
+    if alt_cur and "temperature_2m" in alt_cur:
+        alt_lbl = payload["alt_zone"]["label"].split("(")[0].strip()
+        alt_str = f" │ {alt_lbl} ({payload['alt_zone']['elev_ft']:,}'): {round(alt_cur['temperature_2m'])}°F (WB {alt_cur['wet_bulb_temperature_2m']:.1f}°F)"
+
+    print(f"{BOLD}{CYAN}╔══════════════════════════════════════════════════════════════════════════════╗{RESET}")
+    print(f"{BOLD}{CYAN}║{RESET} {BOLD}{WHITE}❄️  SNOWSHOE MOUNTAIN WEATHER & SNOWMAKING OPS{RESET}  {MUTED}Updated {payload['fetched_at']}{RESET}")
+    print(f"{BOLD}{CYAN}║{RESET} {SNOW}{z['label']}{RESET} {MUTED}• {z['units']} • KXI74 162.525 MHz ({NWS_ZONE}){RESET}")
+    print(f"{BOLD}{CYAN}╚══════════════════════════════════════════════════════════════════════════════╝{RESET}")
+
+    # Active NWS Alerts
+    feats = (payload.get("alerts") or {}).get("features") or []
+    for f in feats:
+        hl = f.get("properties", {}).get("headline", "Active Winter Alert")
+        print(f"  {RED}{BOLD}⚠️  ALERT: {hl}{RESET}")
+
+    # Upfront Simplified Summary Box
+    print(
+        f"\n  {BOLD}{WHITE}{round(temp_f)}°F{RESET} ({cond}, feels {round(feels_f)}°F)  "
+        f"│ {BOLD}Wet Bulb: {wb_f:.1f}°F{RESET} ({rh}% RH)  │ {gun_badge(wb_f)}"
+    )
+    print(
+        f"  {MUTED}Wind:{RESET} {BOLD}{wind_mph} mph {wcard}{RESET} (Gusts {gust_mph} mph) "
+        f"│ {MUTED}Freeze Lvl:{RESET} {frz_ft:,}' "
+        f"│ {MUTED}24h Snow:{RESET} {SNOW}{snow_24h:.1f}\"{RESET} "
+        f"│ {MUTED}7d Guns:{RESET} {GREEN}{guns_7d}h{RESET}{alt_str}"
+    )
+    if upslope:
+        print(f"  {CYAN}{BOLD}🌊 ALLEGHENY UPSLOPE ACTIVE:{RESET} {SNOW}WNW ({wcard}) lake-moisture fetch squeezing snow onto 4,848' ridge!{RESET}")
+
+    # Group hourly wet bulb by date
+    by_date: dict[str, list[float]] = {}
+    for iso_t, wb_val in zip(h["time"], h["wet_bulb_temperature_2m"]):
+        dk = iso_t.split("T")[0]
+        by_date.setdefault(dk, []).append(float(wb_val))
+
+    if mode in ("overview", "snowmaking"):
+        print(f"\n  {BOLD}{CYAN}── 10-DAY SNOWMAKING WINDOW TIMELINE (00h ──────── 12h ──────── 23h) ──{RESET}")
+        print(f"  {MUTED}Legend: {PRIME_CYAN}█ Prime ≤24°F{RESET}  {GREEN}▓ GO 24–28°F{RESET}  {AMBER}▒ Marginal 28–30°F{RESET}  {MUTED}· Off >30°F{RESET}")
+        for i, dk in enumerate(d["time"][:10]):
+            slots = by_date.get(dk, [])
+            dt_obj = dt.date.fromisoformat(dk)
+            lbl = "Today    " if i == 0 else dt_obj.strftime("%a %m/%d")
+            bar = []
+            for wb_s in slots[:24]:
+                t = gun_tier(wb_s)
+                if t == "prime":
+                    bar.append(f"{PRIME_CYAN}█{RESET}")
+                elif t == "go":
+                    bar.append(f"{GREEN}▓{RESET}")
+                elif t == "marginal":
+                    bar.append(f"{AMBER}▒{RESET}")
+                else:
+                    bar.append(f"{MUTED}·{RESET}")
+            lo_wb = float(d["wet_bulb_temperature_2m_min"][i])
+            win_str = format_window_hours(slots)
+            gfs_s = float(d["snowfall_sum"][i] or 0)
+            ec_s = ec_snow.get(dk)
+            blend_s = (gfs_s + ec_s) / 2.0 if ec_s is not None else gfs_s
+            snow_tag = f"{SNOW}❄️ {blend_s:3.1f}\"{RESET}" if blend_s >= 0.1 else "       "
+            print(f"  {BOLD}{lbl}{RESET} {MUTED}Lo {lo_wb:2.0f}°WB{RESET} │{''.join(bar)}│ {win_str:<18} {snow_tag}")
+
+    if mode == "snowmaking":
+        print("\n" + render_wetbulb_ascii_curve(h["time"], [float(x) for x in h["wet_bulb_temperature_2m"]], start_idx))
+
+    if mode in ("overview", "extended"):
+        days_count = 7 if mode == "overview" else 14
+        print(f"\n  {BOLD}{CYAN}── {days_count}-DAY MULTI-MODEL RIDGE OUTLOOK (NOAA HRRR/GFS + EURO ECMWF) ──{RESET}")
+        print(f"  {MUTED}{'Date':<10} {'Condition':<16} {'Hi/Lo':<11} {'WB Hi/Lo':<11} {'Guns':<10} {'Snow (Blend/GFS/EU)':<21} {'Gusts'}{RESET}")
+        for i, dk in enumerate(d["time"][:days_count]):
+            dt_obj = dt.date.fromisoformat(dk)
+            lbl = "Today" if i == 0 else dt_obj.strftime("%a %m/%d")
+            c_str = WMO_CODES.get(int(d["weather_code"][i]), "Mix")[:15]
+            hi_f = round(float(d["temperature_2m_max"][i]))
+            lo_f = round(float(d["temperature_2m_min"][i]))
+            wb_hi = round(float(d["wet_bulb_temperature_2m_max"][i]))
+            wb_lo = round(float(d["wet_bulb_temperature_2m_min"][i]))
+            slots = by_date.get(dk, [])
+            go_h = sum(1 for x in slots if x <= 28.0)
+            guns_col = f"{GREEN}{go_h:2d}h GO{RESET}    " if go_h > 0 else f"{MUTED}  Off     {RESET}"
+            gfs_s = float(d["snowfall_sum"][i] or 0)
+            ec_s = ec_snow.get(dk)
+            blend_s = (gfs_s + ec_s) / 2.0 if ec_s is not None else gfs_s
+            if blend_s >= 0.1 or gfs_s >= 0.1:
+                eu_txt = f"{ec_s:.1f}\"" if ec_s is not None else "—"
+                snow_col = f"{SNOW}{blend_s:4.1f}\"{RESET} {MUTED}({gfs_s:.1f}/{eu_txt}){RESET}"
+                pad_extra = 21 - len(re.sub(r"\033\[[0-9;]*m", "", snow_col))
+                snow_col += " " * max(0, pad_extra)
+            else:
+                snow_col = f"{MUTED}{'—':<21}{RESET}"
+            gust = round(float(d["wind_gusts_10m_max"][i] or 0))
+            wdir_d = deg_to_cardinal(d["wind_direction_10m_dominant"][i])
+            print(f"  {BOLD}{lbl:<10}{RESET} {c_str:<16} {hi_f:>3}°/{lo_f:<3}°F  {wb_hi:>3}°/{wb_lo:<3}°F  {guns_col} {snow_col} {gust:>2} mph {wdir_d}")
+
+    if mode == "radio":
+        print(f"\n  {BOLD}{CYAN}── KXI74 (162.525 MHz) NOAA WEATHER RADIO — ZONE {NWS_ZONE} ──{RESET}")
+        periods = ((payload.get("radio") or {}).get("properties") or {}).get("periods") or []
+        for p in periods[:5]:
+            print(f"  {SNOW}{BOLD}{p.get('name')}:{RESET} {p.get('detailedForecast')}\n")
+
+        print(f"  {BOLD}{CYAN}── OFFICIAL NWS 2.5km POINT FORECAST ──{RESET}")
+        nws_p = ((payload.get("nws_fc") or {}).get("properties") or {}).get("periods") or []
+        for p in nws_p[:6]:
+            print(f"  {BOLD}{p.get('name')} ({p.get('temperature')}°{p.get('temperatureUnit')}, {p.get('windSpeed')} {p.get('windDirection')}):{RESET} {p.get('detailedForecast')}")
+    print()
+
+
+def run_interactive(initial_zone: str = "summit"):
+    zone_key = initial_zone
+    mode = "overview"
+    payload = load_all_data(zone_key)
+
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        while True:
+            print_dashboard(payload, mode=mode, clear=True)
+            print(
+                f"  {BOLD}{ORANGE}Shortcuts:{RESET} "
+                f"{BOLD}[1]{RESET} Summit 4848'  {BOLD}[2]{RESET} Ridgewood 4680'  {BOLD}[3]{RESET} Base 3348' │ "
+                f"{BOLD}[a]{RESET} Overview  {BOLD}[s]{RESET} Snowmaking Curve  {BOLD}[e]{RESET} 14-Day  {BOLD}[r]{RESET} KXI74 Radio │ "
+                f"{BOLD}[w]{RESET} Web Page  {BOLD}[u]{RESET} Refresh  {BOLD}[q]{RESET} Quit"
+            )
+            rlist, _, _ = select.select([sys.stdin], [], [], 300.0)
+            if not rlist:
+                payload = load_all_data(zone_key)
+                continue
+            ch = sys.stdin.read(1).lower()
+            if ch in ("q", "\x03", "\x1b"):
+                break
+            elif ch == "1":
+                zone_key = "summit"
+                payload = load_all_data(zone_key)
+            elif ch == "2":
+                zone_key = "village"
+                payload = load_all_data(zone_key)
+            elif ch == "3":
+                zone_key = "base"
+                payload = load_all_data(zone_key)
+            elif ch == "a":
+                mode = "overview"
+            elif ch == "s":
+                mode = "snowmaking"
+            elif ch == "e":
+                mode = "extended"
+            elif ch == "r":
+                mode = "radio"
+            elif ch == "u":
+                payload = load_all_data(zone_key)
+            elif ch == "w":
+                subprocess.Popen(
+                    ["xdg-open", "https://snowshoeresortrentals.us/weather"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+        print()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Snowshoe Mountain Weather & Snowmaking CLI")
+    parser.add_argument("-z", "--zone", choices=["summit", "village", "base"], default="summit",
+                        help="Elevation zone: summit (4848'), village/Ridgewood (4680'), or base (3348')")
+    parser.add_argument("-s", "--snowmaking", action="store_true", help="Show 10-day 24h snowgun windows + 72h wet-bulb curve")
+    parser.add_argument("-e", "--extended", action="store_true", help="Show full 14-day GFS + Euro multi-model table")
+    parser.add_argument("-r", "--radio", action="store_true", help="Show KXI74 (162.525 MHz) broadcast & NWS point forecast")
+    parser.add_argument("-i", "--interactive", action="store_true", help="Launch interactive keyboard-driven live TUI")
+    args = parser.parse_args()
+
+    if args.interactive and sys.stdin.isatty():
+        run_interactive(args.zone)
+        return
+
+    mode = "overview"
+    if args.snowmaking:
+        mode = "snowmaking"
+    elif args.extended:
+        mode = "extended"
+    elif args.radio:
+        mode = "radio"
+
+    payload = load_all_data(args.zone)
+    print_dashboard(payload, mode=mode, clear=False)
+
+
+if __name__ == "__main__":
+    main()
