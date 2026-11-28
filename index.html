@@ -8,13 +8,13 @@
     :root {
       --bg: #0f172a; --card: #1e293b; --border: #334155;
       --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
-      --snow: #bae6fd; --alert: #ef4444;
+      --snow: #bae6fd; --alert: #ef4444; --green: #4ade80; --amber: #fbbf24;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--text);
-      line-height: 1.5; padding: 1.25rem; max-width: 1100px; margin: 0 auto;
+      line-height: 1.5; padding: 1.25rem; max-width: 1150px; margin: 0 auto;
     }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between;
@@ -29,7 +29,7 @@
     }
     .alert-box strong { color: #fca5a5; display: block; margin-bottom: 0.25rem; }
     .grid-top {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
       gap: 1rem; margin-bottom: 1.5rem;
     }
     .card {
@@ -40,8 +40,14 @@
       font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em;
       color: var(--accent); margin-bottom: 0.75rem;
     }
+    .temp-row { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
     .big-temp { font-size: 2.5rem; font-weight: 700; line-height: 1.1; }
-    .sub-stat { color: var(--muted); font-size: 0.9rem; margin-top: 0.35rem; }
+    .wb-pill {
+      font-size: 0.95rem; font-weight: 600; padding: 0.25rem 0.6rem;
+      border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: var(--snow);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .sub-stat { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
     .radio-item { margin-bottom: 0.65rem; font-size: 0.9rem; }
     .radio-item b { color: var(--snow); }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -49,10 +55,18 @@
       text-align: left; padding: 0.6rem 0.5rem;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
     .snow-badge {
       background: rgba(56, 189, 248, 0.2); color: var(--snow);
       padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600;
+    }
+    .gun-yes {
+      background: rgba(74, 222, 128, 0.15); color: var(--green);
+      padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; font-size: 0.8rem;
+    }
+    .gun-marg {
+      background: rgba(251, 191, 36, 0.15); color: var(--amber);
+      padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; font-size: 0.8rem;
     }
     .nws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; }
     .nws-period {
@@ -86,7 +100,10 @@
   <div class="grid-top">
     <div class="card">
       <h2>Current Ridge Conditions (4,848 ft)</h2>
-      <div id="current-temp" class="big-temp">--°F</div>
+      <div class="temp-row">
+        <div id="current-temp" class="big-temp">--°F</div>
+        <div id="current-wb" class="wb-pill">Wet Bulb: --°F</div>
+      </div>
       <div id="current-details" class="sub-stat">Fetching ridge telemetry...</div>
     </div>
 
@@ -102,7 +119,7 @@
   </div>
 
   <div class="card">
-    <h2>14-Day Ridge Snow & Wind Outlook (NOAA GFS / HRRR Downscaled)</h2>
+    <h2>14-Day Ridge Outlook, Wet Bulb & Snowmaking (NOAA GFS / HRRR • 4,848 ft)</h2>
     <div style="overflow-x: auto;">
       <table>
         <thead>
@@ -110,13 +127,15 @@
             <th>Date</th>
             <th>Conditions</th>
             <th>High / Low</th>
+            <th>Wet Bulb (Hi / Lo)</th>
+            <th>Snowguns (≤28°F WB)</th>
             <th>Precip %</th>
             <th>Snowfall</th>
             <th>Max Gusts</th>
           </tr>
         </thead>
         <tbody id="extended-body">
-          <tr><td colspan="6">Loading 14-day model run...</td></tr>
+          <tr><td colspan="8">Loading 14-day model run...</td></tr>
         </tbody>
       </table>
     </div>
@@ -136,6 +155,12 @@
       80: 'Rain Showers', 81: 'Mod Rain Showers', 82: 'Heavy Rain Showers',
       85: 'Snow Showers', 86: 'Heavy Snow Showers', 95: 'Thunderstorm', 96: 'T-Storm w/ Hail', 99: 'Heavy Hail T-Storm'
     };
+
+    function snowgunBadge(wb) {
+      if (wb <= 28) return `<span class="gun-yes">❄️ GO (≤28°F)</span>`;
+      if (wb <= 30) return `<span class="gun-marg">⚠️ Marginal</span>`;
+      return `<span style="color:var(--muted)">—</span>`;
+    }
 
     async function loadAll() {
       document.getElementById('updated').textContent = 'Updating...';
@@ -189,15 +214,17 @@
     }
 
     async function loadOpenMeteo14Day() {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&elevation=1478&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=14`;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&elevation=1478&current=temperature_2m,relative_humidity_2m,wet_bulb_temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,wet_bulb_temperature_2m_max,wet_bulb_temperature_2m_min,precipitation_probability_max,snowfall_sum,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=14`;
       const res = await fetch(url);
       const data = await res.json();
 
-      // Current Ridge Conditions
+      // Current Ridge Conditions + Wet Bulb
       const c = data.current;
+      const wb = c.wet_bulb_temperature_2m;
       document.getElementById('current-temp').textContent = `${Math.round(c.temperature_2m)}°F`;
+      document.getElementById('current-wb').textContent = `Wet Bulb: ${wb.toFixed(1)}°F (${c.relative_humidity_2m}% RH)`;
       document.getElementById('current-details').innerHTML =
-        `${WMO_CODES[c.weather_code] || 'Ridge Conditions'} • Feels like <b>${Math.round(c.apparent_temperature)}°F</b><br>` +
+        `${WMO_CODES[c.weather_code] || 'Ridge Conditions'} • Feels like <b>${Math.round(c.apparent_temperature)}°F</b> • Snowmaking: ${snowgunBadge(wb)}<br>` +
         `Wind: <b>${Math.round(c.wind_speed_10m)} mph</b> (Gusts <b>${Math.round(c.wind_gusts_10m)} mph</b>)`;
 
       // 14-Day Table
@@ -208,11 +235,15 @@
         const label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
         const snow = d.snowfall_sum[i] || 0;
         const snowCell = snow > 0 ? `<span class="snow-badge">${snow.toFixed(1)}"</span>` : '—';
+        const wbHi = Math.round(d.wet_bulb_temperature_2m_max[i]);
+        const wbLo = Math.round(d.wet_bulb_temperature_2m_min[i]);
         return `
           <tr>
             <td><b>${label}</b></td>
             <td>${WMO_CODES[d.weather_code[i]] || '—'}</td>
             <td>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°F</td>
+            <td><b>${wbHi}° / ${wbLo}°F</b></td>
+            <td>${snowgunBadge(d.wet_bulb_temperature_2m_min[i])}</td>
             <td>${d.precipitation_probability_max[i] ?? 0}%</td>
             <td>${snowCell}</td>
             <td>${Math.round(d.wind_gusts_10m_max[i])} mph</td>
