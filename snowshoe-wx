@@ -83,17 +83,20 @@ def fetch_json(url: str, timeout: float = 9.0):
         return None
 
 
-def calc_wet_bulb_f(temp_f: float, rh: float) -> float:
+def calc_wet_bulb_f(temp_f: float, rh: float, pressure_hpa: float = 850.0) -> float:
+    """True 4,848 ft (850 hPa) iterative psychrometric wet-bulb calculation (Bolton 1980)."""
     rh_c = max(5.0, min(100.0, rh))
     tc = (temp_f - 32.0) * 5.0 / 9.0
-    twc = (
-        tc * math.atan(0.151977 * math.sqrt(rh_c + 8.313659))
-        + math.atan(tc + rh_c)
-        - math.atan(rh_c - 1.676331)
-        + 0.00391838 * (rh_c ** 1.5) * math.atan(0.023101 * rh_c)
-        - 4.686035
-    )
-    return round(twc * 9.0 / 5.0 + 32.0, 1)
+    es = 6.112 * math.exp((17.67 * tc) / (tc + 243.5))
+    e = es * (rh_c / 100.0)
+    gamma = 0.00066 * pressure_hpa
+    tw = tc
+    for _ in range(20):
+        es_tw = 6.112 * math.exp((17.67 * tw) / (tw + 243.5))
+        f = es_tw - e + gamma * (tw - tc)
+        df = es_tw * (17.67 * 243.5) / ((tw + 243.5) ** 2) + gamma
+        tw -= f / df
+    return round(tw * 9.0 / 5.0 + 32.0, 1)
 
 
 def deg_to_cardinal(deg) -> str:
@@ -161,9 +164,17 @@ def load_all_data(zone_key: str = "summit") -> dict:
         pt = f_pt.result()
 
     nws_fc = None
-    fc_url = (pt or {}).get("properties", {}).get("forecast")
-    if fc_url:
-        nws_fc = fetch_json(fc_url)
+    nws_hr = None
+    props = (pt or {}).get("properties", {})
+    fc_url = props.get("forecast")
+    hr_url = props.get("forecastHourly")
+    with ThreadPoolExecutor(max_workers=2) as ex2:
+        f_fc = ex2.submit(fetch_json, fc_url) if fc_url else None
+        f_hr = ex2.submit(fetch_json, hr_url) if hr_url else None
+        if f_fc:
+            nws_fc = f_fc.result()
+        if f_hr:
+            nws_hr = f_hr.result()
 
     return {
         "zone_key": zone_key,
@@ -175,6 +186,7 @@ def load_all_data(zone_key: str = "summit") -> dict:
         "alerts": alerts,
         "radio": radio,
         "nws_fc": nws_fc,
+        "nws_hr": nws_hr,
         "fetched_at": dt.datetime.now().strftime("%I:%M %p"),
     }
 
@@ -283,9 +295,43 @@ def print_dashboard(payload: dict, mode: str = "overview", clear: bool = False):
             if val is not None:
                 ec_snow[t_str] = float(val)
 
-    temp_f = float(c["temperature_2m"])
-    rh = int(c["relative_humidity_2m"])
-    wb_f = float(c.get("wet_bulb_temperature_2m", calc_wet_bulb_f(temp_f, rh)))
+    press_hpa = 850.0 if z["elev_ft"] >= 4500 else 895.0
+    t_offset = 3.2 if payload["zone_key"] == "base" else 0.0
+    nws_by_prefix = {}
+    for p in ((payload.get("nws_hr") or {}).get("properties") or {}).get("periods") or []:
+        st = p.get("startTime")
+        tf = p.get("temperature")
+        if isinstance(st, str) and isinstance(tf, (int, float)):
+            rh_v = (p.get("relativeHumidity") or {}).get("value")
+            nws_by_prefix[st[:13]] = (
+                round(float(tf) + t_offset, 1),
+                int(round(float(rh_v))) if isinstance(rh_v, (int, float)) else 80,
+            )
+
+    # Overlay official NOAA/NWS hourly temp, RH, and 850hPa psychrometric wet-bulb onto Days 1-7
+    hourly_temps = []
+    hourly_wbs = []
+    for idx, iso_t in enumerate(h["time"]):
+        pfx = iso_t[:13]
+        if pfx in nws_by_prefix:
+            t_hr, rh_hr = nws_by_prefix[pfx]
+        else:
+            t_hr = float(h["temperature_2m"][idx])
+            rh_hr = int(h["relative_humidity_2m"][idx])
+        wb_hr = calc_wet_bulb_f(t_hr, rh_hr, press_hpa)
+        hourly_temps.append(t_hr)
+        hourly_wbs.append(wb_hr)
+    h["wet_bulb_temperature_2m"] = hourly_wbs
+
+    now_prefix = dt.datetime.now().strftime("%Y-%m-%dT%H")
+    start_idx = next((i for i, t in enumerate(h["time"]) if t.startswith(now_prefix)), 0)
+
+    if now_prefix in nws_by_prefix:
+        temp_f, rh = nws_by_prefix[now_prefix]
+    else:
+        temp_f = float(c["temperature_2m"])
+        rh = int(c["relative_humidity_2m"])
+    wb_f = calc_wet_bulb_f(temp_f, rh, press_hpa)
     feels_f = float(c.get("apparent_temperature", temp_f))
     wind_mph = round(float(c.get("wind_speed_10m", 0)))
     gust_mph = round(float(c.get("wind_gusts_10m", wind_mph)))
@@ -293,9 +339,6 @@ def print_dashboard(payload: dict, mode: str = "overview", clear: bool = False):
     wcard = deg_to_cardinal(wdir)
     cond = WMO_CODES.get(int(c.get("weather_code", 0)), "Mountain Clouds")
     upslope = 280 <= wdir <= 340 and wind_mph >= 8 and rh >= 75 and temp_f <= 33.5
-
-    now_prefix = dt.datetime.now().strftime("%Y-%m-%dT%H")
-    start_idx = next((i for i, t in enumerate(h["time"]) if t.startswith(now_prefix)), 0)
 
     snow_24h = sum(float(x or 0) for x in h["snowfall"][start_idx:start_idx + 24])
     guns_7d = sum(1 for x in h["wet_bulb_temperature_2m"][start_idx:start_idx + 168] if float(x) <= 28.0)
@@ -332,11 +375,22 @@ def print_dashboard(payload: dict, mode: str = "overview", clear: bool = False):
     if upslope:
         print(f"  {CYAN}{BOLD}🌊 ALLEGHENY UPSLOPE ACTIVE:{RESET} {SNOW}WNW ({wcard}) lake-moisture fetch squeezing snow onto 4,848' ridge!{RESET}")
 
-    # Group hourly wet bulb by date
+    # Group hourly wet bulb and air temp by date
     by_date: dict[str, list[float]] = {}
-    for iso_t, wb_val in zip(h["time"], h["wet_bulb_temperature_2m"]):
+    temp_by_date: dict[str, list[float]] = {}
+    for iso_t, wb_val, t_val in zip(h["time"], h["wet_bulb_temperature_2m"], hourly_temps):
         dk = iso_t.split("T")[0]
         by_date.setdefault(dk, []).append(float(wb_val))
+        temp_by_date.setdefault(dk, []).append(float(t_val))
+        
+    for i, dk in enumerate(d["time"]):
+        wbs = by_date.get(dk, [])
+        tps = temp_by_date.get(dk, [])
+        if len(wbs) >= 4:
+            d["wet_bulb_temperature_2m_max"][i] = max(wbs)
+            d["wet_bulb_temperature_2m_min"][i] = min(wbs)
+            d["temperature_2m_max"][i] = max(tps)
+            d["temperature_2m_min"][i] = min(tps)
 
     if mode in ("overview", "snowmaking"):
         print(f"\n  {BOLD}{CYAN}── 10-DAY SNOWMAKING WINDOW TIMELINE (00h ──────── 12h ──────── 23h) ──{RESET}")
@@ -381,7 +435,13 @@ def print_dashboard(payload: dict, mode: str = "overview", clear: bool = False):
             wb_lo = round(float(d["wet_bulb_temperature_2m_min"][i]))
             slots = by_date.get(dk, [])
             go_h = sum(1 for x in slots if x <= 28.0)
-            guns_col = f"{GREEN}{go_h:2d}h GO{RESET}    " if go_h > 0 else f"{MUTED}  Off     {RESET}"
+            marg_h = sum(1 for x in slots if 28.0 < x <= 30.0)
+            if go_h >= 4:
+                guns_col = f"{GREEN}{go_h:2d}h GO{RESET}    "
+            elif go_h > 0 or marg_h >= 2:
+                guns_col = f"{AMBER}{go_h + marg_h:2d}h Marg{RESET}  "
+            else:
+                guns_col = f"{MUTED}  Off     {RESET}"
             gfs_s = float(d["snowfall_sum"][i] or 0)
             ec_s = ec_snow.get(dk)
             blend_s = (gfs_s + ec_s) / 2.0 if ec_s is not None else gfs_s

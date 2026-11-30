@@ -945,15 +945,19 @@
     const zoneCache = {};
     let chartSlice = [];
 
-    function calculateWetBulbF(tempF, rhPct) {
+    function calculateWetBulbF(tempF, rhPct, pressureHpa = 850) {
       const rh = Math.min(100, Math.max(5, rhPct));
       const tC = ((tempF - 32) * 5) / 9;
-      const twC =
-        tC * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) +
-        Math.atan(tC + rh) -
-        Math.atan(rh - 1.676331) +
-        0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) -
-        4.686035;
+      const es = 6.112 * Math.exp((17.67 * tC) / (tC + 243.5));
+      const e = es * (rh / 100);
+      const gamma = 0.00066 * pressureHpa;
+      let twC = tC;
+      for (let i = 0; i < 20; i++) {
+        const esTw = 6.112 * Math.exp((17.67 * twC) / (twC + 243.5));
+        const f = esTw - e + gamma * (twC - tC);
+        const df = (esTw * (17.67 * 243.5)) / Math.pow(twC + 243.5, 2) + gamma;
+        twC -= f / df;
+      }
       return Math.round(((twC * 9) / 5 + 32) * 10) / 10;
     }
 
@@ -976,6 +980,19 @@
       if (wb <= 24) return `<span class="gun-prime">❄️ PRIME (≤24°F)</span>`;
       if (wb <= 28) return `<span class="gun-yes">❄️ GO (≤28°F)</span>`;
       if (wb <= 30) return `<span class="gun-marg">⚠️ Marginal</span>`;
+      return `<span style="color:var(--muted)">—</span>`;
+    }
+
+    function dailySnowgunBadge(day) {
+      if (day.totalSmH >= 4 && day.primeH >= 4) {
+        return `<span class="gun-prime">❄️ PRIME (${day.totalSmH}h)</span>`;
+      }
+      if (day.totalSmH >= 4) {
+        return `<span class="gun-yes">❄️ GO (${day.totalSmH}h ≤28°F)</span>`;
+      }
+      if (day.totalSmH > 0 || day.margH >= 2) {
+        return `<span class="gun-marg">⚠️ Marginal (${day.totalSmH + day.margH}h)</span>`;
+      }
       return `<span style="color:var(--muted)">—</span>`;
     }
 
@@ -1139,14 +1156,39 @@
         `https://api.open-meteo.com/v1/forecast?latitude=${altZ.lat}&longitude=${altZ.lon}&elevation=${altZ.elevationM}` +
         `&current=temperature_2m,wet_bulb_temperature_2m&temperature_unit=fahrenheit&timezone=America%2FNew_York`;
 
-      const [om, ec, alt] = await Promise.all([fetchJsonSafe(omUrl), fetchJsonSafe(ecUrl), fetchJsonSafe(altUrl)]);
+      const [om, ec, alt, ptData] = await Promise.all([
+        fetchJsonSafe(omUrl),
+        fetchJsonSafe(ecUrl),
+        fetchJsonSafe(altUrl),
+        fetchJsonSafe(`https://api.weather.gov/points/${z.lat},${z.lon}`)
+      ]);
       if (!om) throw new Error('Open-Meteo telemetry unavailable');
-      const bundle = processZoneTelemetry(z, om, ec, alt);
+      const nwsHrUrl = ptData?.properties?.forecastHourly;
+      const nwsHr = nwsHrUrl ? await fetchJsonSafe(nwsHrUrl) : null;
+      const bundle = processZoneTelemetry(z, om, ec, alt, nwsHr);
       zoneCache[zoneId] = bundle;
       return bundle;
     }
 
-    function processZoneTelemetry(z, om, ec, alt) {
+    function processZoneTelemetry(z, om, ec, alt, nwsHr) {
+      const pressureHpa = z.elevationFt >= 4500 ? 850 : z.elevationFt >= 4000 ? 865 : 895;
+      const tempOffsetF = z.id === 'base' ? 3.2 : 0;
+      const nwsByPrefix = {};
+      if (Array.isArray(nwsHr?.properties?.periods)) {
+        nwsHr.properties.periods.forEach(p => {
+          if (typeof p?.startTime === 'string' && typeof p?.temperature === 'number') {
+            const prefix = p.startTime.slice(0, 13);
+            const rhVal = typeof p?.relativeHumidity?.value === 'number' ? p.relativeHumidity.value : 80;
+            const popVal = typeof p?.probabilityOfPrecipitation?.value === 'number' ? p.probabilityOfPrecipitation.value : null;
+            nwsByPrefix[prefix] = {
+              tempF: Math.round((Number(p.temperature) + tempOffsetF) * 10) / 10,
+              rhPct: Math.min(100, Math.max(5, Math.round(rhVal))),
+              popPct: popVal
+            };
+          }
+        });
+      }
+
       const ecMap = {};
       if (ec?.daily?.time) {
         ec.daily.time.forEach((dt, i) => {
@@ -1159,11 +1201,10 @@
         const [dateKey, tPart] = iso.split('T');
         const hour = Number((tPart || '00:00').split(':')[0]);
         const hourLabel = hour === 0 ? '12 AM' : hour === 12 ? '12 PM' : hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
-        const tempF = Number(h.temperature_2m?.[idx] ?? 32);
-        const rhPct = Math.round(Number(h.relative_humidity_2m?.[idx] ?? 80));
-        const wb = typeof h.wet_bulb_temperature_2m?.[idx] === 'number'
-          ? Number(h.wet_bulb_temperature_2m[idx])
-          : calculateWetBulbF(tempF, rhPct);
+        const nwsSlot = nwsByPrefix[iso.slice(0, 13)];
+        const tempF = nwsSlot ? nwsSlot.tempF : Number(h.temperature_2m?.[idx] ?? 32);
+        const rhPct = nwsSlot ? nwsSlot.rhPct : Math.round(Number(h.relative_humidity_2m?.[idx] ?? 80));
+        const wb = calculateWetBulbF(tempF, rhPct, pressureHpa);
         const wSpd = Number(h.wind_speed_10m?.[idx] ?? 0);
         const wDir = Number(h.wind_direction_10m?.[idx] ?? 0);
         const upslope = wDir >= 280 && wDir <= 340 && wSpd >= 8 && rhPct >= 75 && tempF <= 33.5;
@@ -1172,6 +1213,7 @@
           tempF: Math.round(tempF * 10) / 10,
           wetBulbF: Math.round(wb * 10) / 10,
           rhPct,
+          popPct: nwsSlot && nwsSlot.popPct !== null ? Math.round(nwsSlot.popPct) : Math.round(Number(h.precipitation_probability?.[idx] ?? 0)),
           snowIn: Number(h.snowfall?.[idx] ?? 0),
           freezeFt: Math.round(Number(h.freezing_level_height?.[idx] ?? 4500)),
           sm: classifySnowmaking(wb),
@@ -1197,23 +1239,27 @@
         const dayShort = i === 0 ? 'Today' : dt.toLocaleDateString('en-US', { weekday: 'short' });
         const label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
         const slots = byDate[dateKey] || [];
+        const hasSlots = slots.length >= 4;
         const gfsSnow = Math.round(Number(d.snowfall_sum?.[i] ?? 0) * 10) / 10;
         const ecSnow = ecMap[dateKey] !== undefined ? Math.round(ecMap[dateKey] * 10) / 10 : null;
         const blended = ecSnow !== null ? Math.round(((gfsSnow + ecSnow) / 2) * 10) / 10 : gfsSnow;
         const primeH = slots.filter(s => s.sm.status === 'prime').length;
         const goH = slots.filter(s => s.sm.status === 'go').length;
         const margH = slots.filter(s => s.sm.status === 'marginal').length;
-        const wbHi = Math.round(Number(d.wet_bulb_temperature_2m_max?.[i] ?? 32) * 10) / 10;
-        const wbLo = Math.round(Number(d.wet_bulb_temperature_2m_min?.[i] ?? 32) * 10) / 10;
+        const hi = hasSlots ? Math.round(Math.max(...slots.map(s => s.tempF))) : Math.round(d.temperature_2m_max[i]);
+        const lo = hasSlots ? Math.round(Math.min(...slots.map(s => s.tempF))) : Math.round(d.temperature_2m_min[i]);
+        const wbHi = hasSlots ? Math.round(Math.max(...slots.map(s => s.wetBulbF)) * 10) / 10 : Math.round(Number(d.wet_bulb_temperature_2m_max?.[i] ?? 32) * 10) / 10;
+        const wbLo = hasSlots ? Math.round(Math.min(...slots.map(s => s.wetBulbF)) * 10) / 10 : Math.round(Number(d.wet_bulb_temperature_2m_min?.[i] ?? 32) * 10) / 10;
+        const pop = hasSlots ? Math.round(Math.max(...slots.map(s => s.popPct))) : Math.round(d.precipitation_probability_max[i] ?? 0);
         const minFreeze = slots.length ? Math.min(...slots.map(s => s.freezeFt)) : null;
         return {
           dateKey, dayShort, label,
           code: d.weather_code[i],
           cond: WMO_CODES[d.weather_code[i]] || 'Mountain Clouds',
-          hi: Math.round(d.temperature_2m_max[i]),
-          lo: Math.round(d.temperature_2m_min[i]),
+          hi,
+          lo,
           wbHi, wbLo,
-          pop: Math.round(d.precipitation_probability_max[i] ?? 0),
+          pop,
           gfsSnow, ecSnow, blended,
           quality: estimateSnowQuality(wbLo, blended),
           gust: Math.round(d.wind_gusts_10m_max[i] ?? 0),
@@ -1233,9 +1279,10 @@
       const sumSnow = arr => Math.round(arr.reduce((a, p) => a + p.snowIn, 0) * 10) / 10;
 
       const c = om.current;
-      const cWb = typeof c.wet_bulb_temperature_2m === 'number'
-        ? c.wet_bulb_temperature_2m
-        : calculateWetBulbF(c.temperature_2m, c.relative_humidity_2m);
+      const nwsCur = nwsByPrefix[nowEast];
+      const curTempF = nwsCur ? nwsCur.tempF : c.temperature_2m;
+      const curRh = nwsCur ? nwsCur.rhPct : Math.round(c.relative_humidity_2m);
+      const cWb = calculateWetBulbF(curTempF, curRh, pressureHpa);
       const cSm = classifySnowmaking(cWb);
 
       let nextWin = 'No ≤28°F wet-bulb window in next 7 days';
@@ -1254,16 +1301,16 @@
         }
       }
 
-      const summitTemp = z.id === 'base' ? alt?.current?.temperature_2m : c.temperature_2m;
-      const baseTemp = z.id === 'base' ? c.temperature_2m : alt?.current?.temperature_2m;
+      const summitTemp = z.id === 'base' ? alt?.current?.temperature_2m : curTempF;
+      const baseTemp = z.id === 'base' ? curTempF : alt?.current?.temperature_2m;
 
       return {
         zone: z,
         current: {
-          tempF: c.temperature_2m,
+          tempF: curTempF,
           feelsF: Math.round(c.apparent_temperature),
           wbF: cWb,
-          rh: Math.round(c.relative_humidity_2m),
+          rh: curRh,
           code: c.weather_code,
           cond: WMO_CODES[c.weather_code] || 'Ridge Conditions',
           wind: Math.round(c.wind_speed_10m),
@@ -1305,7 +1352,7 @@
             <td class="wrap-cell">${day.cond}</td>
             <td>${day.hi}° / ${day.lo}°F</td>
             <td><b>${Math.round(day.wbHi)}° / ${Math.round(day.wbLo)}°F</b></td>
-            <td>${snowgunBadge(day.wbLo)}</td>
+            <td>${dailySnowgunBadge(day)}</td>
             <td>${day.pop}%</td>
             <td>${snowCell}</td>
             <td>${day.gust} mph</td>
